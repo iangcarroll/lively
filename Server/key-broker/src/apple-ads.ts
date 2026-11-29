@@ -53,7 +53,7 @@ export async function attributeAppleAds(request: Request, env: Env, now: number)
   try {
     const response = await fetch("https://api-adservices.apple.com/api/v1/", {
       method: "POST", headers: { "Content-Type": "text/plain" }, body: token,
-      redirect: "error", signal: AbortSignal.timeout(8000),
+      redirect: "manual", signal: AbortSignal.timeout(8000),
     });
     if (response.status === 400) return error(400, "invalid_token", "Request a new token.");
     if (response.status === 404) return error(503, "token_not_ready", "Try again later.", 5);
