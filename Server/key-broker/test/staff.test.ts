@@ -282,6 +282,8 @@ describe("staff reports through the console", () => {
     expect((await reports.overview()).ads).toEqual(before.ads);
     const originalFetch = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (url, init) => {
+      // Construct the actual Workers Request so its supported redirect modes are exercised.
+      expect(new Request(url, init).redirect).toBe("manual");
       if (String(url) === "https://appleid.apple.com/auth/oauth2/token") {
         const form = new URLSearchParams(String(init?.body));
         const signature = await jwtVerify(form.get("client_secret")!, keys.publicKey, {

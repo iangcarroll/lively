@@ -23,7 +23,7 @@ async function accessToken(client: ReportingClient): Promise<string> {
     .setIssuer(client.teamId).setSubject(client.clientId).setAudience("https://appleid.apple.com")
     .setIssuedAt().setExpirationTime("5m").sign(key);
   const response = await fetch("https://appleid.apple.com/auth/oauth2/token", {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+    method: "POST", redirect: "manual", signal: AbortSignal.timeout(10000),
     body: new URLSearchParams({ grant_type: "client_credentials", scope: "searchadsorg",
       client_id: client.clientId, client_secret: assertion }),
   });
@@ -53,7 +53,7 @@ export async function resolveAppleAdsKeywords(env: Env): Promise<void> {
     for (const deleted of [false, true]) {
       if (!wanted.size) break;
       const response = await fetch("https://api.ads.apple.com/v1/keywords/query", {
-        method: "POST", headers, redirect: "error", signal: AbortSignal.timeout(10000),
+        method: "POST", headers, redirect: "manual", signal: AbortSignal.timeout(10000),
         body: JSON.stringify({ filters: [
           { field: "id", operator: "IN", value: [...wanted.keys()] },
           { field: "deleted", operator: "EQUALS", value: deleted },
