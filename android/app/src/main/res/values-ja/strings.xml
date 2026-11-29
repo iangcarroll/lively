@@ -318,4 +318,5 @@
     <string name="free_time_comparison">サインイン前は%1$d分 · サインイン後は%2$d分</string>
     <string name="free_time_minutes">1日%1$d分無料</string>
     <string name="paywall_free_cloud_minutes">Lively Cloudでは、リアルタイム翻訳を1日%1$d分まで無料で利用できます。</string>
+    <string name="daily_read_aloud_limit">今日の読み上げ時間を使い切りました。</string>
 </resources>

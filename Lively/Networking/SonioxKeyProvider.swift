@@ -195,7 +195,10 @@ final class SonioxKeyProvider {
 
         let body = try JSONDecoder().decode(BrokerKey.self, from: data)
         // Speech keys list the TTS hosts, which the prober doesn't measure.
-        if endpoint == self.endpoint { regions.update(regions: (body.regions ?? [:]).compactMapValues(URL.init(string:))) }
+        if endpoint == self.endpoint {
+            regions.update(regions: (body.regions ?? [:]).compactMapValues(URL.init(string:)))
+            if let policy = body.allowance { Pro.shared.receivedAllowance(policy, token: token) }
+        }
         // Time the key by this device's clock, from when it was requested.
         return TemporaryKey(
             key: Key(
@@ -226,6 +229,7 @@ final class SonioxKeyProvider {
         let websocket_url: String?
         /// Every region the broker can mint in, with its WebSocket URL.
         let regions: [String: String]?
+        let allowance: FreeAllowance?
     }
 
     private struct BrokerError: Decodable {

@@ -13,6 +13,7 @@
 "The translation service didn't answer." = "Сервис перевода не отвечает.";
 "Today's free text translations are used up." = "Лимит бесплатных текстовых переводов на сегодня исчерпан.";
 "Today's free translation time is used up." = "Бесплатное время перевода за сегодня исчерпано.";
+"Today's read-aloud time is used up." = "Время чтения вслух на сегодня закончилось.";
 "Today's text translations are used up." = "Лимит текстовых переводов на сегодня исчерпан.";
 "Today's translation time is used up." = "Лимит времени перевода на сегодня исчерпан.";
 "Too many codes. Try again later." = "Слишком много запросов кодов. Повторите попытку позже.";

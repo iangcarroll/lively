@@ -18,6 +18,12 @@ struct FreeAllowance: Decodable {
         signedIn ? signed_in_minutes : signed_out_minutes
     }
 
+    static func paywallText(for policy: FreeAllowance?, signedIn: Bool) -> String {
+        guard let policy else { return String(localized: "Daily free translation time") }
+        let minutes = policy.minutes(signedIn: signedIn)
+        return String(localized: "Lively Cloud includes \(minutes) min of free live translation per day.")
+    }
+
     var detail: String {
         if experiment != nil {
             let minutes = minutes(signedIn: Account.shared?.isSignedIn == true)

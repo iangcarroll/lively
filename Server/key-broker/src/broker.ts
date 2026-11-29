@@ -329,10 +329,10 @@ async function issueKey(request: Request, env: Env, now: number, service: "stt" 
   const release = async () => {
     if (listening) await env.DB.prepare("DELETE FROM listening_grants WHERE id=?").bind(listening.id).run();
   };
-  const totals = await applyCharges(env, charges, now, plan, {
-    free: "Today's free translation time is used up.",
-    pro: "Today's translation time is used up.",
-  });
+  const dailyMessage = service === "tts"
+    ? { free: "Today's read-aloud time is used up.", pro: "Today's read-aloud time is used up." }
+    : { free: "Today's free translation time is used up.", pro: "Today's translation time is used up." };
+  const totals = await applyCharges(env, charges, now, plan, dailyMessage);
   if (totals instanceof Response) {
     await release();
     return totals;

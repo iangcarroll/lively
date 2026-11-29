@@ -318,4 +318,5 @@
     <string name="free_time_comparison">%1$d د دون تسجيل الدخول · %2$d د بعد تسجيل الدخول</string>
     <string name="free_time_minutes">%1$d د مجانًا يوميًا</string>
     <string name="paywall_free_cloud_minutes">يتيح لك Lively Cloud الترجمة الفورية مجانًا لمدة %1$d د يوميًا.</string>
+    <string name="daily_read_aloud_limit">انتهى وقت القراءة بصوت عالٍ لهذا اليوم.</string>
 </resources>

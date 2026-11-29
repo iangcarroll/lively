@@ -280,7 +280,7 @@ enum Links {
 
 private struct ProHeader: View {
     var title = "Lively Pro"
-    var subtitle: String?
+    var subtitle: String
     var showsBenefits = true
 
     var body: some View {
@@ -299,13 +299,11 @@ private struct ProHeader: View {
                     Text(title)
                         .font(.system(.title, design: .rounded, weight: .bold))
                         .multilineTextAlignment(.center)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text(subtitle)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if showsBenefits {

@@ -319,4 +319,5 @@
     <string name="free_time_comparison">%1$d min signed out · %2$d min signed in</string>
     <string name="free_time_minutes">%1$d min of free time a day</string>
     <string name="paywall_free_cloud_minutes">Lively Cloud includes %1$d min of free live translation per day.</string>
+    <string name="daily_read_aloud_limit">Today\'s read-aloud time is used up.</string>
 </resources>

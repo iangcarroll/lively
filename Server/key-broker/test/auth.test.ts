@@ -248,7 +248,9 @@ describe("signed-in keys", () => {
         expect(speech.status).toBe(200);
         expect(await speech.json()).toMatchObject({allowance: null});
       }
-      expect((await readAloud()).status).toBe(429);
+      const playbackDenial = await readAloud();
+      expect(playbackDenial.status).toBe(429);
+      expect(await playbackDenial.json()).toMatchObject({message: "Today's read-aloud time is used up."});
       const report = local.DB.prepare("SELECT * FROM allowance_results WHERE experiment=? AND tier=?")
         .bind(policy.experiment, signedIn ? "signed-in" : "signed-out");
       expect(await report.first()).toBeNull();

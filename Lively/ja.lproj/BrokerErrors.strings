@@ -13,6 +13,7 @@
 "The translation service didn't answer." = "翻訳サービスから応答がありませんでした。";
 "Today's free text translations are used up." = "本日の無料テキスト翻訳利用枠に達しました。";
 "Today's free translation time is used up." = "本日の無料翻訳時間が使い切られました。";
+"Today's read-aloud time is used up." = "今日の読み上げ時間を使い切りました。";
 "Today's text translations are used up." = "本日のテキスト翻訳利用枠に達しました。";
 "Today's translation time is used up." = "本日の翻訳時間利用枠に達しました。";
 "Too many codes. Try again later." = "コードの発行回数が多すぎます。後でもう一度お試しください。";

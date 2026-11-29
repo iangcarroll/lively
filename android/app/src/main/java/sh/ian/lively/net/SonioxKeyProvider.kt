@@ -53,6 +53,7 @@ class SonioxKeyProvider(
         /** The current Lively Pro purchase's Google Play token. */
         val playPurchaseToken: String?
         val allowsSpare: Boolean get() = true
+        fun receivedAllowance(policy: FreeAllowance, token: String?)
         fun freeLimitReached(policy: FreeAllowance?, token: String?)
     }
 
@@ -232,6 +233,9 @@ class SonioxKeyProvider(
 
         val apiKey = body?.string("api_key") ?: throw IOException("No key in the response")
         val expiresIn = body.int("expires_in_seconds") ?: throw IOException("No expiry in the response")
+        if (endpoint == this.endpoint) {
+            body["allowance"]?.let { FreeAllowance.decode(it.toString()) }?.let { identity.receivedAllowance(it, token) }
+        }
         // Speech keys list the TTS hosts, which the prober doesn't measure.
         (body["regions"] as? JsonObject)?.takeIf { endpoint == this.endpoint }?.let { offered ->
             regions.update(offered.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { k to it } }.toMap())

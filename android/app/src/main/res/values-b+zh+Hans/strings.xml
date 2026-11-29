@@ -318,4 +318,5 @@
     <string name="free_time_comparison">未登录 %1$d 分钟 · 已登录 %2$d 分钟</string>
     <string name="free_time_minutes">每天免费 %1$d 分钟</string>
     <string name="paywall_free_cloud_minutes">使用 Lively Cloud，每天可免费实时翻译 %1$d 分钟。</string>
+    <string name="daily_read_aloud_limit">今天的朗读时长已用完。</string>
 </resources>

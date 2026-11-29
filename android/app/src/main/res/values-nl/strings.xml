@@ -318,4 +318,5 @@
     <string name="free_time_comparison">Uitgelogd %1$d min · ingelogd %2$d min</string>
     <string name="free_time_minutes">%1$d min gratis per dag</string>
     <string name="paywall_free_cloud_minutes">Met Lively Cloud krijg je dagelijks %1$d min gratis livevertaling.</string>
+    <string name="daily_read_aloud_limit">De voorleestijd voor vandaag is op.</string>
 </resources>

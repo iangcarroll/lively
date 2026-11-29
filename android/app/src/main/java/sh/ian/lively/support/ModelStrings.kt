@@ -17,6 +17,7 @@ internal fun String.localizedBrokerMessage(): String {
         "Enter a valid email address." -> R.string.bad_email
         "Couldn't sign you in. Try again." -> R.string.bad_identity_token
         "Lively has reached today's capacity. Try again later." -> R.string.capacity_limit
+        "Today's read-aloud time is used up." -> R.string.daily_read_aloud_limit
         "Today's translation time is used up." -> R.string.daily_pro_limit
         "Couldn't send the code. Try again." -> R.string.email_failed
         "That code has expired. Ask for a new one." -> R.string.expired_code

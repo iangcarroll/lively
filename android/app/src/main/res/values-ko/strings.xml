@@ -318,4 +318,5 @@
     <string name="free_time_comparison">로그아웃 시 %1$d분 · 로그인 시 %2$d분</string>
     <string name="free_time_minutes">하루 %1$d분 무료</string>
     <string name="paywall_free_cloud_minutes">Lively Cloud에서 하루 %1$d분까지 실시간 번역을 무료로 이용할 수 있어요.</string>
+    <string name="daily_read_aloud_limit">오늘의 읽어주기 시간을 모두 사용했어요.</string>
 </resources>

@@ -13,6 +13,7 @@
 "The translation service didn't answer." = "翻譯服務沒有回應。";
 "Today's free text translations are used up." = "今日免費文字翻譯額度已用完。";
 "Today's free translation time is used up." = "今日免費翻譯時間已用完。";
+"Today's read-aloud time is used up." = "今天的朗讀時間已用完。";
 "Today's text translations are used up." = "今日文字翻譯額度已用完。";
 "Today's translation time is used up." = "今日翻譯時間已用完。";
 "Too many codes. Try again later." = "驗證碼發送次數過多，請稍後再試。";

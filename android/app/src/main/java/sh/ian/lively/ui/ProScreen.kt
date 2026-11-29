@@ -314,7 +314,7 @@ private fun PlanCard(offer: Pro.Offer, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ProHeader(title: String = "Lively Pro", subtitle: String?, showsBenefits: Boolean = true) {
+private fun ProHeader(title: String = "Lively Pro", subtitle: String, showsBenefits: Boolean = true) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(
@@ -328,7 +328,7 @@ private fun ProHeader(title: String = "Lively Pro", subtitle: String?, showsBene
                 Icon(Icons.Rounded.Star, null, tint = Color.White, modifier = Modifier.size(38.dp))
             }
             Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (showsBenefits) Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Benefit(Icons.Rounded.Timer, Color(0xFFFF9500), stringResource(R.string.ten_hours_a_day))

@@ -34,27 +34,27 @@ final class Pro {
         currentAllowance?.detail ?? String(localized: "Daily free translation time")
     }
 
-    var paywallAllowance: String? {
-        guard let currentAllowance else { return nil }
+    var paywallAllowance: String {
         let signedIn = Self.isDemo ? Account.shared?.isSignedIn == true : Account.shared?.token != nil
-        let minutes = currentAllowance.minutes(signedIn: signedIn)
-        return String(localized: "Lively Cloud includes \(minutes) min of free live translation per day.")
+        return FreeAllowance.paywallText(for: currentAllowance, signedIn: signedIn)
     }
 
     func reachedListeningLimit(_ policy: FreeAllowance?, token: String?) {
         guard Account.shared?.token == token else { return }
-        if let policy {
-            allowance = policy
-            allowanceToken = token
-        }
+        if let policy { receivedAllowance(policy, token: token) }
         freeLimitReached = true
     }
+
+    func receivedAllowance(_ policy: FreeAllowance, token: String?) {
+        guard token == Account.shared?.token else { return }
+        allowance = policy
+        allowanceToken = token
+    }
+
     func refreshAllowance() async {
         guard !Self.isDemo else { return }
         let token = Account.shared?.token
-        guard let updated = await FreeAllowance.fetch(token: token), Account.shared?.token == token else { return }
-        allowance = updated
-        allowanceToken = token
+        if let updated = await FreeAllowance.fetch(token: token) { receivedAllowance(updated, token: token) }
     }
 
     /// One way to pay, as the store shows it.

@@ -82,18 +82,18 @@ class Pro(
         if (isDemo() || broker == null) return
         val token = account?.token
         val policy = FreeAllowance.fetch(broker, installID, token) ?: return
-        if (token == account?.token) {
-            allowanceToken = token
-            allowance = policy
-        }
+        receivedAllowance(policy, token)
+    }
+
+    fun receivedAllowance(policy: FreeAllowance, token: String?) {
+        if (token != account?.token) return
+        allowanceToken = token
+        allowance = policy
     }
 
     fun reachedListeningLimit(policy: FreeAllowance?, token: String?) {
         if (token != account?.token) return
-        if (policy != null) {
-            allowanceToken = token
-            allowance = policy
-        }
+        if (policy != null) receivedAllowance(policy, token)
         freeLimitReached = true
     }
 

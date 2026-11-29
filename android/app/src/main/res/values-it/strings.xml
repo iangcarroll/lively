@@ -318,4 +318,5 @@
     <string name="free_time_comparison">%1$d min senza accesso · %2$d min con accesso</string>
     <string name="free_time_minutes">%1$d min gratis al giorno</string>
     <string name="paywall_free_cloud_minutes">Lively Cloud include %1$d min di traduzione in tempo reale gratuita al giorno.</string>
+    <string name="daily_read_aloud_limit">Hai esaurito il tempo di lettura ad alta voce per oggi.</string>
 </resources>

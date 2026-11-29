@@ -23,9 +23,9 @@ private fun signedIn(): Boolean {
 }
 
 @Composable
-internal fun paywallAllowanceText(): String? = currentAllowance()?.let { policy ->
+internal fun paywallAllowanceText(): String = currentAllowance()?.let { policy ->
     stringResource(R.string.paywall_free_cloud_minutes, policy.minutes(signedIn()))
-}
+} ?: stringResource(R.string.daily_free_time)
 
 @Composable
 internal fun freeAllowanceText(): String {

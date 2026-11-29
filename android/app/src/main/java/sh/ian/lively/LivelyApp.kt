@@ -74,6 +74,7 @@ class LivelyApp : Application() {
             override fun accountTokenRejected(token: String) { account?.tokenWasRejected(token) }
             override val playPurchaseToken get() = pro.purchaseToken
             override val allowsSpare get() = pro.isPro
+            override fun receivedAllowance(policy: FreeAllowance, token: String?) = pro.receivedAllowance(policy, token)
             override fun freeLimitReached(policy: FreeAllowance?, token: String?) = pro.reachedListeningLimit(policy, token)
         }
 

@@ -56,6 +56,10 @@ class BrokerClientTest {
         override var playPurchaseToken: String? = null
         var limitReached = false
         var policy: FreeAllowance? = null
+        override fun receivedAllowance(policy: FreeAllowance, token: String?) {
+            assertEquals(accountToken, token)
+            this.policy = policy
+        }
         override fun freeLimitReached(policy: FreeAllowance?, token: String?) {
             assertEquals(accountToken, token)
             this.policy = policy
@@ -73,11 +77,14 @@ class BrokerClientTest {
     private val key = """{"api_key":"temp-1","expires_in_seconds":300,"region":"jp","websocket_url":"wss://stt-rt.jp.soniox.com/transcribe-websocket","regions":{"us":"wss://stt-rt.soniox.com/transcribe-websocket","jp":"wss://stt-rt.jp.soniox.com/transcribe-websocket"}}"""
 
     @Test fun keysComeFromTheBrokerWithTheirRegion() = runTest {
-        server.enqueue(json(200, key))
+        val assigned = FreeAllowance(3, 17)
+        server.enqueue(json(200, key.dropLast(1) + ""","allowance":{"signed_out_minutes":3,"signed_in_minutes":17}}"""))
         server.enqueue(json(200, key.replace("temp-1", "temp-2")))
         val identity = Identity().apply { accountToken = "session"; playPurchaseToken = "play-token" }
         val provider = provider(identity)
         val taken = provider.takeKey()
+        assertEquals(assigned, identity.policy)
+        assertFalse(identity.limitReached)
         assertEquals("temp-1", taken.value)
         assertEquals("jp", taken.region)
         assertEquals("wss://stt-rt.jp.soniox.com/transcribe-websocket", taken.websocketURL)
