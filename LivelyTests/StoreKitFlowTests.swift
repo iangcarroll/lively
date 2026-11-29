@@ -23,6 +23,11 @@ final class StoreKitFlowTests {
             let (ordered, enrolled) = Paywall(experiment: "plans-v1", plans: ["yearly_trial", alternate]).resolve(offers)
             #expect(enrolled && ordered.first?.id == yearlyTrial.id && ordered.last?.id.hasSuffix(alternate) == true)
         }
+        let (reviewOffers, reviewEnrolled) = Paywall.sandbox.resolve(offers)
+        #expect(!reviewEnrolled)
+        #expect(reviewOffers.map(\.id) == [Paywall.prefix + "yearly_trial", Paywall.prefix + "weekly"])
+        let (partial, partialEnrolled) = Paywall.sandbox.resolve(offers.filter { $0.id != Paywall.prefix + "weekly" })
+        #expect(!partialEnrolled && partial.map(\.id) == Paywall.control.resolve(offers).0.map(\.id))
         let (fallback, enrolled) = Paywall(experiment: "plans-v1", plans: ["weekly", "missing"]).resolve(offers)
         #expect(!enrolled && fallback.map(\.id) == Paywall.control.resolve(offers).0.map(\.id))
         #if os(iOS)

@@ -8,6 +8,7 @@ struct Paywall: Decodable {
     var reference: UUID? = nil
 
     static let control = Paywall(experiment: nil, plans: ["yearly", "monthly"])
+    static let sandbox = Paywall(experiment: nil, plans: ["yearly_trial", "weekly"])
     static let catalog = ["yearly", "monthly", "yearly_trial", "weekly"]
     static let prefix = "hk.cautela.lively.pro."
 

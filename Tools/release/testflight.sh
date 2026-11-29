@@ -26,6 +26,8 @@ if [[ -n "${ASC_KEY_PATH:-}" ]]; then
 fi
 
 mkdir -p "$OUT"
+# Do not provision a development identity on each ephemeral runner. An ad hoc
+# signature preserves target entitlements for App Store distribution signing.
 echo "Archiving build $BUILD_NUMBER for team $LIVELY_TEAM_ID…"
 xcodebuild archive \
   -project "$ROOT/Lively.xcodeproj" \
@@ -33,9 +35,9 @@ xcodebuild archive \
   -configuration Release \
   -destination 'generic/platform=iOS' \
   -archivePath "$ARCHIVE" \
-  -allowProvisioningUpdates "${AUTH[@]}" \
   DEVELOPMENT_TEAM="$LIVELY_TEAM_ID" \
-  CODE_SIGN_STYLE=Automatic \
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
+  PROVISIONING_PROFILE_REQUIRED=NO PROVISIONING_PROFILE_SUPPORTED=NO \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   > "$OUT/archive-$BUILD_NUMBER.log" 2>&1 \
   || { grep -E "error:|Signing|provision" "$OUT/archive-$BUILD_NUMBER.log" | tail -20; tail -15 "$OUT/archive-$BUILD_NUMBER.log"; echo "Archive failed; full log: $OUT/archive-$BUILD_NUMBER.log" >&2; exit 1; }
