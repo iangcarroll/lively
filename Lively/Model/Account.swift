@@ -48,6 +48,15 @@ final class Account {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
         session = URLSession(configuration: configuration)
+        #if DEBUG
+        // Keep allowance previews independent of a real account on the device.
+        if UserDefaults.standard.bool(forKey: "LivelyDemo"),
+           let state = UserDefaults.standard.string(forKey: "LivelyPreviewAccount") {
+            email = state == "signed-in" ? "demo@privaterelay.appleid.com" : nil
+            hasFreePro = false
+            return
+        }
+        #endif
         token = Keychain.read(account: Self.tokenAccount)
         email = token == nil ? nil : Keychain.read(account: Self.emailAccount)
         hasFreePro = token != nil && UserDefaults.standard.bool(forKey: Self.freeProKey)

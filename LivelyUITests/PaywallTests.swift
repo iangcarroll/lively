@@ -5,7 +5,7 @@ nonisolated final class PaywallTests: XCTestCase {
     @MainActor func testOfferingsAndCheckout() {
         for variant in ["A", "B", "C"] {
             let app = XCUIApplication()
-            app.launchArguments = ["-LivelyDemo", "YES", "-LivelyPaywall", variant, "-AppleLanguages", "(en)"]
+            app.launchArguments = ["-LivelyDemo", "YES", "-LivelyPreviewAccount", "signed-out", "-LivelyPaywall", variant, "-AppleLanguages", "(en)"]
             app.launch()
             app.buttons["conversationMenu"].tap()
             app.buttons["conversationSettings"].tap()
@@ -27,16 +27,67 @@ nonisolated final class PaywallTests: XCTestCase {
 
     @MainActor func testTrialAtDailyLimit() {
         let app = XCUIApplication()
-        app.launchArguments = ["-LivelyDemo", "YES", "-LivelyLimit", "YES", "-LivelyPaywall", "C", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-LivelyDemo", "YES", "-LivelyPreviewAccount", "signed-out", "-LivelyLimit", "YES", "-LivelyPaywall", "C", "-AppleLanguages", "(en)"]
         app.launch()
         XCTAssertTrue(app.buttons["Start free trial"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["That's today's free time"].exists)
         attach(app, "Paywall-Limit")
+        let signIn = app.buttons["Sign in for more free time"]
+        XCTAssertTrue(signIn.isHittable)
+        signIn.tap()
+        XCTAssertTrue(app.textFields["Email"].waitForExistence(timeout: 5))
+        attach(app, "Allowance-Account")
+    }
+
+    @MainActor func testAllowanceFromSettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-LivelyDemo", "YES", "-LivelyPreviewAccount", "signed-out", "-AppleLanguages", "(en)"]
+        app.launch()
+        app.buttons["conversationMenu"].tap()
+        app.buttons["conversationSettings"].tap()
+        let account = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sign in to Lively")).firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 5))
+        attach(app, "Allowance-Settings")
+        account.tap()
+        XCTAssertTrue(app.textFields["Email"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launchArguments = ["-LivelyDemo", "YES", "-LivelyPreviewAccount", "signed-in", "-AppleLanguages", "(en)"]
+        app.launch()
+        app.buttons["conversationMenu"].tap()
+        app.buttons["conversationSettings"].tap()
+        app.buttons.containing(.staticText, identifier: "Account").firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["You're signed in"].waitForExistence(timeout: 5))
+        attach(app, "Allowance-Signed-In")
+        app.terminate()
+        app.launchArguments += ["-LivelyLimit", "YES", "-LivelyPaywall", "C"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["That's today's free time"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["Sign in for more free time"].exists)
+        attach(app, "Allowance-Signed-In-Limit")
+    }
+
+    @MainActor func testAssignedAllowanceInOnboarding() {
+        let app = XCUIApplication()
+        let minutes = 3
+        app.launchArguments = ["-LivelyDemo", "YES", "-LivelyOnboarding", "YES", "-LivelyPreviewAccount", "signed-out",
+                               "-LivelyPreviewFreeMinutes", String(minutes), "-AppleLanguages", "(en)"]
+        app.launch()
+        let next = app.buttons["onboardingNext"]
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        next.tap()
+        XCTAssertTrue(app.switches["onlineTranslationToggle"].waitForExistence(timeout: 5))
+        next.tap()
+        XCTAssertTrue(app.switches["onlineTranslationToggle"].waitForNonExistence(timeout: 5))
+        next.tap()
+        XCTAssertTrue(app.buttons["onboardingSkip"].waitForExistence(timeout: 5))
+        let allowance = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "\(minutes) min of free time a day")).firstMatch
+        XCTAssertTrue(allowance.exists)
+        attach(app, "Allowance-Onboarding-Test")
     }
 
     @MainActor func testReturningCustomerWithoutTrial() {
         let app = XCUIApplication()
-        app.launchArguments = ["-LivelyDemo", "YES", "-LivelyLimit", "YES", "-LivelyPaywall", "C", "-LivelyTrialUsed", "YES", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-LivelyDemo", "YES", "-LivelyPreviewAccount", "signed-out", "-LivelyLimit", "YES", "-LivelyPaywall", "C", "-LivelyTrialUsed", "YES", "-AppleLanguages", "(en)"]
         app.launch()
         XCTAssertTrue(app.buttons["Subscribe"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["Start free trial"].exists)

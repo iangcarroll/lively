@@ -96,7 +96,6 @@
 "Deleting voice files…" = "Spraakbestanden worden verwijderd…";
 "Detected when they speak" = "Herkend zodra de ander spreekt";
 "Done" = "Klaar";
-"Double the hour you get without an account." = "Meld je aan voor twee gratis uur per dag in plaats van één.";
 "Download" = "Downloaden";
 "Download languages" = "Talen downloaden";
 "Download needed" = "Downloaden vereist";
@@ -128,9 +127,7 @@
 "Fix what was heard" = "Gesproken tekst corrigeren";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "Past zich aan aan het geluidsniveau in de ruimte en hoort alleen mensen die duidelijk luider zijn dan de achtergrond.";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "Download talen in de Offline Taalbibliotheek en selecteer 'Gedownloade talen' bij Spraak-naar-spraak. Kies de taal van de spreker voordat je begint. Systeemdownloads kunnen doorgaan na het annuleren van de voorbereiding.";
-"Free gives you an hour a day, or two when you're signed in." = "Gratis geeft je een uur per dag, of twee als je bent ingelogd.";
 "Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "Gratis vertaling is morgen weer beschikbaar. Lively Pro biedt 10 uur per dag.";
-"Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro." = "Gratis vertaling is morgen weer beschikbaar. Log in voor nog een uur vandaag, of krijg 10 uur per dag met Pro.";
 "Get 10 hours a day" = "Krijg 10 uur per dag";
 "Get Started" = "Aan de slag";
 "Handshake timed out" = "Handshake time-out";
@@ -208,7 +205,6 @@
 "Only the people right by the phone. For loud places like restaurants and stations." = "Alleen mensen direct bij de telefoon. Geschikt voor lawaaierige plekken zoals restaurants en stations.";
 "Open Settings" = "Instellingen openen";
 "Open in Maps" = "Open in Kaarten";
-"Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day." = "Optioneel en duurt een paar seconden. Inloggen verdubbelt je gratis vertaaltijd naar twee uur per dag.";
 "Original transcript unavailable" = "Originele transcriptie niet beschikbaar";
 "Original voice needs internet; translations stay visible." = "Originele stem vereist internet; vertalingen blijven zichtbaar.";
 "Original voice · online" = "Originele stem · online";
@@ -265,7 +261,6 @@
 "Sets your language and the local language when you arrive in another country. Lively uses your approximate location only to look up the country." = "Stelt je taal en de lokale taal in wanneer je een ander land binnenkomt. Lively gebruikt je geschatte locatie alleen om het land op te zoeken.";
 "Settings" = "Instellingen";
 "Sign Out" = "Afmelden";
-"Sign in for another free hour" = "Meld je aan voor nog een gratis uur";
 "Sign in on each one; your allowance comes along." = "Meld je aan op elk apparaat; je tegoed gaat mee.";
 "Sign in to Lively" = "Aanmelden bij Lively";
 "Sign out of Lively?" = "Afmelden bij Lively?";
@@ -344,8 +339,6 @@
 "Translations into %@ play through your current audio output. Listening pauses during speaker playback." = "Vertalingen naar %@ worden afgespeeld via je huidige audio-uitvoer. Luisteren pauzeert tijdens speakerweergave.";
 "Translations play through your current audio output. Listening pauses during speaker playback." = "Vertalingen worden afgespeeld via uw huidige audio-uitvoer. Luisteren pauzeert tijdens luidsprekerweergave.";
 "Try again" = "Opnieuw proberen";
-"Two free hours a day instead of one" = "Twee gratis uur per dag in plaats van één";
-"Two hours a day, free" = "Twee uur per dag, gratis";
 "Type to translate" = "Typ om te vertalen";
 "Unavailable on this device" = "Niet beschikbaar op dit apparaat";
 "Up to 10 hours of translation a day." = "Tot 10 uur vertaling per dag.";
@@ -398,3 +391,7 @@
 "7 days free" = "7 dagen gratis";
 "First 7 days free." = "De eerste 7 dagen zijn gratis.";
 "Start free trial" = "Gratis proefperiode starten";
+"Daily free translation time" = "Dagelijkse gratis vertaaltijd";
+"Sign in for more free time" = "Log in voor meer gratis tijd";
+"%lld min signed out · %lld min signed in" = "Uitgelogd %lld min · ingelogd %lld min";
+"%lld min of free time a day" = "%lld min gratis per dag";

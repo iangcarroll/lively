@@ -61,6 +61,8 @@ describe("paywall delivery", () => {
       expect(await response.json()).toMatchObject({ experiment: null });
     }
     const assigned = await assign(id, "settings", "android");
+    const upgraded = await call(id, "assign", "", "settings", "android", start, "124");
+    expect(await upgraded.json()).toEqual(assigned);
     await call(id, "view", assigned.reference, "settings", "android");
     expect((await paywallReport(env.DB, start + 14 * DAY))[0]).toMatchObject({ enrolled: 1, mature: 1 });
     await recordPlayOrders(env, { testPurchase: {}, externalAccountIdentifiers: { obfuscatedExternalAccountId: assigned.reference } }, "test", start);

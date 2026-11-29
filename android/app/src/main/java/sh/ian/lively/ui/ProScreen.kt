@@ -84,7 +84,7 @@ fun ProScreen(
     onBack: () -> Unit,
     /** Opened because today's free time ran out, which the header then says. */
     limitReached: Boolean = false,
-    /** Opens the account screen, for the free hour signing in adds. */
+    /** Opens the account screen, for the larger signed-in allowance. */
     onSignIn: () -> Unit = {},
 ) {
     val uri = LocalUriHandler.current
@@ -165,11 +165,7 @@ fun ProScreen(
                             // benefits is left out and the plans stay close.
                             limitReached -> ProHeader(
                                 stringResource(R.string.thats_todays_free_time),
-                                if (offersSignIn) {
-                                    stringResource(R.string.free_limit_signed_out)
-                                } else {
-                                    stringResource(R.string.free_limit_signed_in)
-                                },
+                                stringResource(R.string.free_limit_signed_in),
                                 showsBenefits = false,
                             )
                             else -> ProHeader()
@@ -223,7 +219,7 @@ private fun Store(pro: Pro, placement: String, onSignIn: (() -> Unit)?) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (onSignIn != null) {
-                QuietButton(stringResource(R.string.sign_in_for_another_free_hour), MaterialTheme.colorScheme.primary, onSignIn)
+                QuietButton(stringResource(R.string.sign_in_more_time), MaterialTheme.colorScheme.primary, onSignIn)
             }
             // Play may only have been slow, so this is offered whatever the store said.
             QuietButton(stringResource(R.string.restore_purchases)) { pro.start() }
@@ -339,7 +335,7 @@ private fun ProHeader(title: String = "Lively Pro", subtitle: String = stringRes
             Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (showsBenefits) Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Benefit(Icons.Rounded.Timer, Color(0xFFFF9500), stringResource(R.string.ten_hours_a_day), stringResource(R.string.free_plan_allowance))
+            Benefit(Icons.Rounded.Timer, Color(0xFFFF9500), stringResource(R.string.ten_hours_a_day), freeAllowanceText())
             Benefit(Icons.Rounded.Devices, Color(0xFF007AFF), stringResource(R.string.on_all_your_devices), stringResource(R.string.pro_google_account_benefit))
             Benefit(Icons.AutoMirrored.Rounded.Undo, Color(0xFF34C759), stringResource(R.string.cancel_anytime), stringResource(R.string.manage_play_subscription_help))
         }

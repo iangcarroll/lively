@@ -12,10 +12,10 @@ interface Decision {
 
 // Active/paused assignments are sticky across placements and late attribution.
 // Otherwise a keyword rule wins over a placement rule, then platform, then newest.
-const decision = (eligible: string) => `SELECT e.*, c.reference, c.variant FROM paywall_experiments e
+const decision = (eligible: string, allowNew: string) => `SELECT e.*, c.reference, c.variant FROM paywall_experiments e
   LEFT JOIN paywall_cohort c ON c.experiment=e.id AND c.install_hash=?1 AND c.platform=?2
   WHERE (c.reference IS NOT NULL AND e.state IN ('running','paused'))
-    OR ((e.state='rollout' OR (e.state='running' AND ${eligible}=1)) AND e.platform IN ('all',?2) AND e.placement IN ('all',?3)
+    OR (${allowNew}=1 AND (e.state='rollout' OR (e.state='running' AND ${eligible}=1)) AND e.platform IN ('all',?2) AND e.placement IN ('all',?3)
     AND (e.keyword_id IS NULL OR (?2='ios' AND e.keyword_id=(SELECT keyword_id FROM apple_ads_installs WHERE install_hash=?1))))
   ORDER BY (c.reference IS NOT NULL AND e.state IN ('running','paused')) DESC,
     (e.keyword_id IS NOT NULL) DESC,(e.placement!='all') DESC,(e.platform!='all') DESC,e.created_ms DESC,e.id LIMIT 1`;
@@ -37,11 +37,12 @@ export async function paywall(request: Request, env: Env, now: number): Promise<
   const install = await attributionHash(id);
   // The client asks only after the store catalog and subscription state are ready.
   if (action === "assign") {
+    let allowNew = true;
     if (platform === "android") {
       const version = request.headers.get("Lively-Play-Version") ?? "";
       const live = (env.PAYWALL_PLAY_PRODUCTION_BUILDS ?? "").split(",").map(value => value.trim());
-      if (!/^\d+$/.test(version) || !live.includes(version) ||
-          await env.DB.prepare("SELECT 1 FROM paywall_play_test_installs WHERE install_hash=?").bind(install).first()) {
+      allowNew = /^\d+$/.test(version) && live.includes(version);
+      if (await env.DB.prepare("SELECT 1 FROM paywall_play_test_installs WHERE install_hash=?").bind(install).first()) {
         return json(200, { experiment: null, plans: offerings.A });
       }
     }
@@ -52,9 +53,9 @@ export async function paywall(request: Request, env: Env, now: number): Promise<
     const [, result] = await env.DB.batch<Decision>([
       env.DB.prepare(`INSERT INTO paywall_cohort(reference,experiment,install_hash,platform,variant,reserved_ms,placement,storefront_currency)
         SELECT ?4,id,?1,?2,CASE WHEN ?5 % (a+b+c) < a THEN 'A' WHEN ?5 % (a+b+c) < a+b THEN 'B' ELSE 'C' END,?6,?3,?8
-        FROM (${decision("?7")}) WHERE state='running' AND reference IS NULL ON CONFLICT DO NOTHING`)
-        .bind(install, platform, placement, crypto.randomUUID(), crypto.getRandomValues(new Uint32Array(1))[0], now, eligible, /^[A-Z]{3}$/.test(currency) ? currency : null),
-      env.DB.prepare(decision("?4")).bind(install, platform, placement, eligible),
+        FROM (${decision("?7", "?9")}) WHERE state='running' AND reference IS NULL ON CONFLICT DO NOTHING`)
+        .bind(install, platform, placement, crypto.randomUUID(), crypto.getRandomValues(new Uint32Array(1))[0], now, eligible, /^[A-Z]{3}$/.test(currency) ? currency : null, Number(allowNew)),
+      env.DB.prepare(decision("?4", "?5")).bind(install, platform, placement, eligible, Number(allowNew)),
     ]);
     const row = result.results[0];
     if (!row || (row.state !== "rollout" && !row.variant)) return json(200, { experiment: null, plans: offerings.A });

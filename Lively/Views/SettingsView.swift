@@ -481,7 +481,7 @@ private struct AccountRow: View {
                     .font(.title3.weight(.semibold))
                     .lineLimit(email == nil ? nil : 1)
                     .truncationMode(.middle)
-                Text(email == nil ? String(localized: "Two free hours a day instead of one") : String(localized: "Account"))
+                Text(email == nil ? String(localized: "Sign in for more free time") : String(localized: "Account"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

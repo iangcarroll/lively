@@ -78,7 +78,7 @@
     <string name="delete_account_subscription_notice">This erases your email and account from Lively\'s servers and can\'t be undone. It doesn\'t cancel a Lively Pro subscription.</string>
     <string name="delete_your_lively_account">Delete your Lively account?</string>
     <string name="detected_when_they_speak">Detected when they speak</string>
-    <string name="double_the_hour_you_get_without_an_account">Double the hour you get without an account.</string>
+
     <string name="edit">Edit</string>
     <string name="edit_or_delete">Edit or delete</string>
     <string name="email">Email</string>
@@ -100,8 +100,8 @@
     <string name="first_language">First language</string>
     <string name="fix_what_was_heard">Fix what was heard</string>
     <string name="free_limit_signed_in">Free translation is back tomorrow. Lively Pro gives you 10 hours a day.</string>
-    <string name="free_limit_signed_out">Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro.</string>
-    <string name="free_plan_allowance">Free gives you an hour a day, or two when you\'re signed in.</string>
+
+
     <string name="free_text_limit">Today\'s free text translations are used up.</string>
     <string name="get_10_hours_a_day">Get 10 hours a day</string>
     <string name="get_started">Get started</string>
@@ -161,7 +161,7 @@
     <string name="on_all_your_devices">On all your devices</string>
     <string name="onboarding_automatic_languages_body">Choose the language you read and hear. Lively detects the other language when someone speaks. Automatic detection uses internet.</string>
     <string name="onboarding_pair_languages_body">Lively listens for both and translates each into the other. You can change them any time.</string>
-    <string name="onboarding_sign_in_body">Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day.</string>
+
     <string name="onboarding_table_body">Just talk. Lively hears who\'s speaking, and each of you reads your own half, in your own language.</string>
     <string name="onboarding_welcome_body">Talk with anyone, face to face. Lively translates both of you as you speak, in %1$d languages.</string>
     <string name="open_in_maps">Open in Maps</string>
@@ -215,7 +215,7 @@
     <string name="settings_pair_only_footer">Lively listens for this pair and translates both ways. Detecting the other language automatically needs Soniox as the engine.</string>
     <string name="share">Share</string>
     <string name="show_key">Show key</string>
-    <string name="sign_in_for_another_free_hour">Sign in for another free hour</string>
+
     <string name="sign_in_to_lively">Sign in to Lively</string>
     <string name="sign_out">Sign out</string>
     <string name="sign_out_allowance_notice">You\'ll go back to this device\'s daily translation time.</string>
@@ -282,8 +282,8 @@
     <string name="translation_service_no_response">The translation service didn\'t answer.</string>
     <string name="translation_service_unreachable">Couldn\'t reach the translation service.</string>
     <string name="try_again">Try again</string>
-    <string name="two_free_hours_a_day_instead_of_one">Two free hours a day instead of one</string>
-    <string name="two_hours_a_day_free">Two hours a day, free</string>
+
+
     <string name="type_to_translate">Type to translate</string>
     <string name="undeliverable_email">Lively can\'t send email to that address.</string>
     <string name="up_to_10_hours_of_translation_a_day">Up to 10 hours of translation a day.</string>
@@ -316,4 +316,8 @@
     <string name="seven_days_free">7 days free</string>
     <string name="first_week_free">First 7 days free.</string>
     <string name="start_free_trial">Start free trial</string>
+    <string name="daily_free_time">Daily free translation time</string>
+    <string name="sign_in_more_time">Sign in for more free time</string>
+    <string name="free_time_comparison">%1$d min signed out · %2$d min signed in</string>
+    <string name="free_time_minutes">%1$d min of free time a day</string>
 </resources>

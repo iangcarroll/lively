@@ -44,6 +44,7 @@ struct AccountContent: View {
         .padding(.horizontal, 24)
         .frame(maxWidth: 460)
         .frame(maxWidth: .infinity)
+        .task(id: account.token) { await Pro.shared.refreshAllowance() }
         .animation(.smooth, value: account.isSignedIn)
     }
 
@@ -70,8 +71,8 @@ struct AccountContent: View {
                 Text(account.isSignedIn ? String(localized: "You're signed in") : String(localized: "Sign in to Lively"))
                     .font(.system(.title, design: .rounded, weight: .bold))
                 Text(account.isSignedIn
-                    ? String(localized: "Your translation time follows you to every device you sign in on.")
-                    : String(localized: "Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day."))
+                    ? Pro.shared.allowanceDetail
+                    : String(localized: "Sign in for more free time"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -82,8 +83,8 @@ struct AccountContent: View {
 
     private var benefits: some View {
         VStack(alignment: .leading, spacing: 18) {
-            BenefitRow(systemImage: "timer", color: .orange, title: String(localized: "Two hours a day, free"),
-                       detail: String(localized: "Double the hour you get without an account."))
+            BenefitRow(systemImage: "timer", color: .orange, title: String(localized: "Daily free translation time"),
+                       detail: Pro.shared.allowanceDetail)
             BenefitRow(systemImage: "iphone.gen3", color: .blue, title: String(localized: "On all your devices"),
                        detail: String(localized: "Sign in on each one; your allowance comes along."))
             BenefitRow(systemImage: "key.fill", color: .green, title: String(localized: "No password to remember"),

@@ -74,16 +74,17 @@ final class SonioxKeyProvider {
             // A spare minted for the old region won't work in the new one.
             let hadSpare = self.spare != nil
             self.spare = nil
-            if self.refreshTask != nil || hadSpare { Task { try? await self.fillSpare() } }
+            if Pro.shared.isPro && (self.refreshTask != nil || hadSpare) { Task { try? await self.fillSpare() } }
         }
     }
 
     /// Keeps a fresh spare key while listening.
     func startRefreshing() {
+        guard Pro.shared.isPro else { return }
         regions.startPeriodicProbing()
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
-            while !Task.isCancelled {
+            while !Task.isCancelled && Pro.shared.isPro {
                 guard let self else { return }
                 let due = self.spare?.refreshAt ?? .now
                 if due > .now {
@@ -104,6 +105,7 @@ final class SonioxKeyProvider {
     /// a minute or more to live. Each key counts against the daily allowance,
     /// so this runs when the app comes forward, never on a timer.
     func prefetch() {
+        guard Pro.shared.isPro else { return }
         if let spare, spare.requestedRegion == regions.choice, spare.expiresAt.timeIntervalSinceNow > 60 { return }
         Task { try? await fillSpare() }
     }
@@ -112,7 +114,7 @@ final class SonioxKeyProvider {
     func dropSpare() {
         guard spare != nil else { return }
         spare = nil
-        if refreshTask != nil { Task { try? await fillSpare() } }
+        if Pro.shared.isPro && refreshTask != nil { Task { try? await fillSpare() } }
     }
 
     func stopRefreshing() {
@@ -124,6 +126,7 @@ final class SonioxKeyProvider {
     /// A key for one connection. Keys are single-use, so each call returns a
     /// different one and starts fetching the next spare.
     func takeKey() async throws -> Key {
+        if !Pro.shared.isPro { return try await requestKey(from: endpoint).key }
         for _ in 0..<3 {
             if let key = spare, key.isFresh, key.requestedRegion == regions.choice {
                 spare = nil
@@ -180,8 +183,8 @@ final class SonioxKeyProvider {
             let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 0
             switch http.statusCode {
             // A per-minute limit clears quickly; reconnecting with backoff gets past it.
-            case 429 where retryAfter <= 60: throw URLError(.resourceUnavailable)
-            case 429 where brokerError?.plan == "free":
+            case 429 where brokerError?.plan == nil && retryAfter <= 60: throw URLError(.resourceUnavailable)
+            case 429 where brokerError?.plan == "free" && endpoint == self.endpoint && brokerError?.limit_scope != "network":
                 Pro.shared.freeLimitReached = true
                 throw SocketSetupError.fail(message ?? String(localized: "Today's free translation time is used up."))
             case 400, 403, 429, 503:
@@ -229,5 +232,6 @@ final class SonioxKeyProvider {
         let message: String
         /// On a daily limit: "free" or "pro".
         let plan: String?
+        let limit_scope: String?
     }
 }

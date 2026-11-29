@@ -61,9 +61,7 @@ struct ProView: View {
                     // push the plans off a small screen.
                     ProHeader(
                         title: String(localized: "That's today's free time"),
-                        subtitle: signInAccount == nil
-                            ? String(localized: "Free translation is back tomorrow. Lively Pro gives you 10 hours a day.")
-                            : String(localized: "Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro."),
+                        subtitle: String(localized: "Free translation is back tomorrow. Lively Pro gives you 10 hours a day."),
                         showsBenefits: false
                     )
                 } else {
@@ -147,7 +145,7 @@ struct ProView: View {
                     .multilineTextAlignment(.center)
             }
             if let signInAccount {
-                NavigationLink("Sign in for another free hour") { AccountView(account: signInAccount) }
+                NavigationLink("Sign in for more free time") { AccountView(account: signInAccount) }
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 36)
             }
@@ -314,13 +312,14 @@ private struct ProHeader: View {
             }
             if showsBenefits {
                 VStack(alignment: .leading, spacing: 16) {
-                    row("timer", .orange, String(localized: "10 hours a day"), String(localized: "Free gives you an hour a day, or two when you're signed in."))
+                    row("timer", .orange, String(localized: "10 hours a day"), Pro.shared.allowanceDetail)
                     row("iphone.gen3", .blue, String(localized: "On all your devices"), String(localized: "Pro comes with your Apple Account. No sign-in needed."))
                     row("arrow.uturn.backward", .green, String(localized: "Cancel anytime"), String(localized: "Manage it in your Apple Account's Subscriptions."))
                 }
                 .frame(maxWidth: 420, alignment: .leading)
             }
         }
+        .task(id: Account.shared?.token) { await Pro.shared.refreshAllowance() }
     }
 
     private func row(_ systemImage: String, _ color: Color, _ title: String, _ detail: String) -> some View {

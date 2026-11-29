@@ -1,4 +1,4 @@
-import type { Experiment, ExperimentResult } from "./experiments";
+import type { Experiment, ExperimentResult, StaffExperiments } from "./experiments";
 import { escape, page, type Access } from "./views";
 import { offerings, planTitles as titles, type Variant } from "../offerings";
 
@@ -6,7 +6,24 @@ function select(name: string, choices: Record<string,string>, initial: string, l
   return `<select aria-label="${escape(label)}" name="${name}">${Object.entries(choices).map(([id, title]) =>
     `<option value="${escape(id)}"${id === initial ? " selected" : ""}>${escape(title)}</option>`).join("")}</select>`;
 }
-export function experimentsPage(access: Access, runs: Experiment[], notice?: ExperimentResult) {
+type AllowanceForm = Awaited<ReturnType<StaffExperiments["allowance"]>>;
+
+function allowanceForm(config: AllowanceForm): string {
+  const hidden = `<input type="hidden" name="revision" value="${config.revision}">`;
+  const baseline = `A · ${config.defaultOut} minutes signed out · ${config.defaultIn} minutes signed in`;
+  return `<section class="panel"><h2>Daily free time</h2><p>${baseline}</p>
+    ${config.active ? `<p>${escape(config.id)} · B · ${config.signed_out_minutes} minutes signed out · ${config.signed_in_minutes} minutes signed in · ${config.percent}% of listeners</p>
+    <form method="post" action="/paywalls">${hidden}<button name="action" value="stop-allowance">End allowance test</button></form>`
+    : `<p class="sub">Compare another daily allowance with A. Signed-in accounts keep their assignment across devices.</p>
+    <form class="experiment" method="post" action="/paywalls">${hidden}<div class="audience">
+      <label>Test name <input name="id" required pattern="[a-z][a-z0-9-]{1,47}"></label>
+      <label>B · signed-out minutes <input type="number" min="1" max="599" required name="signed_out_minutes"></label>
+      <label>B · signed-in minutes <input type="number" min="2" max="600" required name="signed_in_minutes"></label>
+      <label>B · allocation (%) <input type="number" min="1" max="99" value="50" required name="percent"></label></div>
+      <button name="action" value="start-allowance">Start allowance test</button></form>`}</section>`;
+}
+
+export function experimentsPage(access: Access, runs: Experiment[], notice?: ExperimentResult, allowance?: AllowanceForm) {
   const messages = { saved: "Changes saved.", invalid: "Check the audience, plan choices and weights.", conflict: "The experiment changed or the name is already in use. Review its current settings." };
   const controls = runs.map(run => {
     const options: Record<string, string> = {};
@@ -25,7 +42,7 @@ export function experimentsPage(access: Access, runs: Experiment[], notice?: Exp
       <input type="hidden" name="revision" value="${run.revision}"><label>Action ${select("action",options,"")}</label><button>Apply</button></form>`}</section>`;
   }).join("");
   return page("paywalls", access, `<p class="intro">Manage the offers shown in Lively Pro.</p>
-    ${notice ? `<p role="status">${messages[notice]}</p>` : ""}${controls}
+    ${notice ? `<p role="status">${messages[notice]}</p>` : ""}${controls}${allowance ? allowanceForm(allowance) : ""}
     <section class="panel"><h2>New experiment</h2><form class="experiment" method="post" action="/paywalls"><input type="hidden" name="action" value="create">
     <div class="audience"><label>Name <input name="id" required pattern="[a-z][a-z0-9-]{1,47}" placeholder="travel-plans-v2"></label>
     <label>Platform ${select("platform",{all:"All platforms",ios:"iOS",android:"Android",macos:"macOS"},"all")}</label>

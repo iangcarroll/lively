@@ -77,7 +77,7 @@
     <string name="delete_account_subscription_notice">Cela supprime votre adresse e-mail et votre compte des serveurs de Lively et ne peut pas être annulé. Cela n’annule pas un abonnement Lively Pro.</string>
     <string name="delete_your_lively_account">Supprimer votre compte Lively ?</string>
     <string name="detected_when_they_speak">Détectée dès que la personne parle</string>
-    <string name="double_the_hour_you_get_without_an_account">En vous connectant, vous passez d’une à deux heures gratuites par jour.</string>
+
     <string name="edit">Modifier</string>
     <string name="edit_or_delete">Modifier ou supprimer</string>
     <string name="email">E-mail</string>
@@ -99,8 +99,8 @@
     <string name="first_language">Première langue</string>
     <string name="fix_what_was_heard">Corriger ce qui a été entendu</string>
     <string name="free_limit_signed_in">La traduction gratuite sera de nouveau disponible demain. Lively Pro vous donne 10 heures par jour.</string>
-    <string name="free_limit_signed_out">La traduction gratuite sera de nouveau disponible demain. Connectez-vous pour obtenir une heure supplémentaire aujourd\'hui, ou profitez de 10 heures par jour avec Pro.</string>
-    <string name="free_plan_allowance">La version gratuite offre une heure par jour, ou deux heures si vous êtes connecté.</string>
+
+
     <string name="free_text_limit">Les traductions textuelles gratuites du jour sont épuisées.</string>
     <string name="get_10_hours_a_day">Obtenez 10 heures par jour</string>
     <string name="get_started">Commencer</string>
@@ -160,7 +160,7 @@
     <string name="on_all_your_devices">Sur tous vos appareils</string>
     <string name="onboarding_automatic_languages_body">Choisissez la langue que vous lisez et entendez. Lively détecte l’autre langue lorsqu’une personne parle. La détection automatique utilise internet.</string>
     <string name="onboarding_pair_languages_body">Lively écoute les deux langues et traduit chacune vers l’autre. Vous pouvez les modifier à tout moment.</string>
-    <string name="onboarding_sign_in_body">Facultatif, cela prend quelques secondes. La connexion double votre temps de traduction gratuit à deux heures par jour.</string>
+
     <string name="onboarding_table_body">Parlez naturellement. Lively reconnaît qui parle. Chacun lit la conversation dans sa langue, de son côté de l’écran.</string>
     <string name="onboarding_welcome_body">Discutez en face à face avec qui vous voulez. Lively traduit vos échanges en direct dans %1$d langues.</string>
     <string name="open_in_maps">Ouvrir dans Maps</string>
@@ -214,7 +214,7 @@
     <string name="settings_pair_only_footer">Lively écoute cette paire de langues et traduit dans les deux sens. La détection automatique de l’autre langue nécessite Soniox comme moteur.</string>
     <string name="share">Partager</string>
     <string name="show_key">Afficher la clé</string>
-    <string name="sign_in_for_another_free_hour">Connectez-vous pour une heure gratuite supplémentaire</string>
+
     <string name="sign_in_to_lively">Se connecter à Lively</string>
     <string name="sign_out">Se déconnecter</string>
     <string name="sign_out_allowance_notice">Vous reviendrez au quota quotidien de traduction de cet appareil.</string>
@@ -281,8 +281,8 @@
     <string name="translation_service_no_response">Le service de traduction n’a pas répondu.</string>
     <string name="translation_service_unreachable">Impossible de joindre le service de traduction.</string>
     <string name="try_again">Réessayer</string>
-    <string name="two_free_hours_a_day_instead_of_one">Deux heures gratuites par jour au lieu d’une</string>
-    <string name="two_hours_a_day_free">Deux heures par jour, gratuitement</string>
+
+
     <string name="type_to_translate">Tapez pour traduire</string>
     <string name="undeliverable_email">Lively ne peut pas envoyer d’e-mail à cette adresse.</string>
     <string name="up_to_10_hours_of_translation_a_day">Jusqu\'à 10 heures de traduction par jour.</string>
@@ -315,4 +315,8 @@
     <string name="seven_days_free">7 jours gratuits</string>
     <string name="first_week_free">Les 7 premiers jours sont gratuits.</string>
     <string name="start_free_trial">Commencer l’essai gratuit</string>
+    <string name="daily_free_time">Temps de traduction gratuit par jour</string>
+    <string name="sign_in_more_time">Se connecter pour avoir plus de temps gratuit</string>
+    <string name="free_time_comparison">%1$d min sans connexion au compte · %2$d min avec un compte</string>
+    <string name="free_time_minutes">%1$d min gratuites par jour</string>
 </resources>

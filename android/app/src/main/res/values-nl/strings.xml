@@ -77,7 +77,7 @@
     <string name="delete_account_subscription_notice">Hiermee verwijdert u uw e-mail en account van de servers van Lively en kan dit niet ongedaan worden gemaakt. Het annuleert geen Lively Pro-abonnement.</string>
     <string name="delete_your_lively_account">Je Lively-account verwijderen?</string>
     <string name="detected_when_they_speak">Herkend zodra de ander spreekt</string>
-    <string name="double_the_hour_you_get_without_an_account">Meld je aan voor twee gratis uur per dag in plaats van één.</string>
+
     <string name="edit">Bewerken</string>
     <string name="edit_or_delete">Bewerken of verwijderen</string>
     <string name="email">E-mailadres</string>
@@ -99,8 +99,8 @@
     <string name="first_language">Eerste taal</string>
     <string name="fix_what_was_heard">Gesproken tekst corrigeren</string>
     <string name="free_limit_signed_in">Gratis vertaling is morgen weer beschikbaar. Lively Pro biedt 10 uur per dag.</string>
-    <string name="free_limit_signed_out">Gratis vertaling is morgen weer beschikbaar. Log in voor nog een uur vandaag, of krijg 10 uur per dag met Pro.</string>
-    <string name="free_plan_allowance">Gratis geeft je een uur per dag, of twee als je bent ingelogd.</string>
+
+
     <string name="free_text_limit">Het dagelijkse quota voor gratis tekstvertalingen is opgebruikt.</string>
     <string name="get_10_hours_a_day">Krijg 10 uur per dag</string>
     <string name="get_started">Aan de slag</string>
@@ -160,7 +160,7 @@
     <string name="on_all_your_devices">Op al je apparaten</string>
     <string name="onboarding_automatic_languages_body">Kies de taal die je leest en hoort. Lively detecteert de andere taal wanneer iemand spreekt. Automatische detectie gebruikt internet.</string>
     <string name="onboarding_pair_languages_body">Lilly luistert naar beide talen en vertaalt ze naar elkaar. Je kunt ze op elk moment wijzigen.</string>
-    <string name="onboarding_sign_in_body">Optioneel en duurt een paar seconden. Inloggen verdubbelt je gratis vertaaltijd naar twee uur per dag.</string>
+
     <string name="onboarding_table_body">Praat gewoon met elkaar. Lively herkent wie spreekt en ieder leest het gesprek in de eigen taal op de eigen helft van het scherm.</string>
     <string name="onboarding_welcome_body">Praat met iedereen, gewoon tegenover elkaar. Lively vertaalt jullie gesprek in beide richtingen en ondersteunt %1$d talen.</string>
     <string name="open_in_maps">Open in Kaarten</string>
@@ -214,7 +214,7 @@
     <string name="settings_pair_only_footer">Lively luistert naar dit paar en vertaalt in beide richtingen. Het automatisch detecteren van de andere taal vereist Soniox als engine.</string>
     <string name="share">Delen</string>
     <string name="show_key">Sleutel tonen</string>
-    <string name="sign_in_for_another_free_hour">Meld je aan voor nog een gratis uur</string>
+
     <string name="sign_in_to_lively">Aanmelden bij Lively</string>
     <string name="sign_out">Afmelden</string>
     <string name="sign_out_allowance_notice">Je gaat terug naar de dagelijkse vertaaltijd van dit apparaat.</string>
@@ -281,8 +281,8 @@
     <string name="translation_service_no_response">De vertaaldienst heeft niet geantwoord.</string>
     <string name="translation_service_unreachable">Kan de vertaaldienst niet bereiken.</string>
     <string name="try_again">Opnieuw proberen</string>
-    <string name="two_free_hours_a_day_instead_of_one">Twee gratis uur per dag in plaats van één</string>
-    <string name="two_hours_a_day_free">Twee uur per dag, gratis</string>
+
+
     <string name="type_to_translate">Typ om te vertalen</string>
     <string name="undeliverable_email">Lively kan geen e-mail naar dat adres sturen.</string>
     <string name="up_to_10_hours_of_translation_a_day">Tot 10 uur vertaling per dag.</string>
@@ -315,4 +315,8 @@
     <string name="seven_days_free">7 dagen gratis</string>
     <string name="first_week_free">De eerste 7 dagen zijn gratis.</string>
     <string name="start_free_trial">Gratis proefperiode starten</string>
+    <string name="daily_free_time">Dagelijkse gratis vertaaltijd</string>
+    <string name="sign_in_more_time">Log in voor meer gratis tijd</string>
+    <string name="free_time_comparison">Uitgelogd %1$d min · ingelogd %2$d min</string>
+    <string name="free_time_minutes">%1$d min gratis per dag</string>
 </resources>

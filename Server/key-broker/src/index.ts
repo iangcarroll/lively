@@ -3,6 +3,7 @@ export { StaffBids } from "./staff/bids";
 export { StaffReports } from "./staff/reports";
 import { playNotification } from "./play";
 import { paywall } from "./paywall";
+import { getAllowance } from "./allowances";
 import { DAY_MS, recordAppUsage } from "./app-usage";
 import { attributeAppleAds } from "./apple-ads";
 import { resolveAppleAdsKeywords } from "./apple-ads-reporting";
@@ -28,7 +29,7 @@ const privacy = page(
   <p>If you create an account, we use your email address and sign-in information to recognize you and provide your listening allowance. If you use Apple’s Hide My Email, we receive the address Apple provides. We use your email to operate your account and respond to you.</p>
   <p>Apple or Google processes your payment for Lively Pro. We receive subscription details, including the plan, purchase dates and a purchase identifier, to provide Pro access and handle renewals and refunds. We do not receive your payment card details.</p>
   <h2>Usage and advertising</h2>
-  <p>We use information about your installation, network address and usage to apply daily limits and prevent abuse. We keep usage counts for a limited time.</p>
+  <p>We use information about your installation, network address and usage to apply daily limits and prevent abuse. We keep usage counts for a limited time. We test daily free listening limits by installation or signed-in account and count how often each limit is reached.</p>
   <p>To understand how often people use Lively, we count app opens, moves to the background and time spent in the foreground. We send daily totals, the app platform and a random installation identifier to our own backend. We retain daily totals by installation for 30 days and show staff aggregate counts. These reports contain no account or conversation data.</p>
   <p>We use a random installation identifier to show consistent Pro offers. We record which offer you see, where you open it, whether you start checkout, and store-confirmed trials and payments. We compare these results by offer and, when available, by the Apple Ads keyword that led to the download.</p>
   <p>If you find Lively through an App Store ad, Apple may tell us which campaign and keyword led to your download. We use that information to measure how often those downloads lead to a paid Pro subscription. Lively does not show ads, sell personal information or track you across other companies’ apps and websites.</p>
@@ -90,6 +91,7 @@ const ROUTES: Record<string, { method: string; handle: (request: Request, env: E
   "/v1/soniox/tts-key": { method: "POST", handle: issueSonioxSpeechKey },
   "/v1/play/notifications": { method: "POST", handle: playNotification },
   "/v1/paywall": { method: "POST", handle: paywall },
+  "/v1/allowance": { method: "POST", handle: getAllowance },
   "/v1/app-usage": { method: "POST", handle: recordAppUsage },
   "/v1/translate": { method: "POST", handle: translate },
   "/v1/auth/email/start": { method: "POST", handle: startEmailSignIn },
@@ -139,6 +141,7 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
     const now = Date.now();
     await env.DB.prepare("DELETE FROM counters WHERE expires_at < ?").bind(nowSeconds(now)).run();
+    await env.DB.prepare("DELETE FROM listening_grants WHERE day < ?").bind(Math.floor(now / DAY_MS) - 1).run();
     await deleteExpiredAuth(env, now);
     await env.DB.prepare("DELETE FROM app_usage_days WHERE day < ?").bind(Math.floor(now / DAY_MS) - 29).run();
     await env.DB.prepare(`DELETE FROM subscription_observations

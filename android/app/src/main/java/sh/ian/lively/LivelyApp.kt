@@ -65,13 +65,14 @@ class LivelyApp : Application() {
          * A random ID for this install. It names no person or device, and the
          * broker only sees a hash of it.
          */
-        private val installID: String = secrets.read(INSTALL_ID) ?: UUID.randomUUID().toString().also { secrets.write(it, INSTALL_ID) }
+        internal val installID: String = secrets.read(INSTALL_ID) ?: UUID.randomUUID().toString().also { secrets.write(it, INSTALL_ID) }
 
         /** Who's asking, for the broker's limits. */
         private val identity = object : SonioxKeyProvider.Identity {
             override val accountToken get() = account?.token
             override fun accountTokenRejected(token: String) { account?.tokenWasRejected(token) }
             override val playPurchaseToken get() = pro.purchaseToken
+            override val allowsSpare get() = pro.isPro
             override fun freeLimitReached() { pro.freeLimitReached = true }
         }
 

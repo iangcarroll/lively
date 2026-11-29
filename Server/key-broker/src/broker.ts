@@ -37,6 +37,7 @@
 import { proSubscription } from "./appstore";
 import { authenticate, unauthorized } from "./auth";
 import { proPlayPurchase } from "./play";
+import { allowanceFor, observeAllowance, reserveListening } from "./allowances";
 
 export interface Env {
   DB: D1Database;
@@ -272,7 +273,7 @@ export async function applyCharges(
   // `plan` lets the app offer Pro when a free day runs out.
   return json(
     429,
-    { error: "rate_limited", message: dailyMessage[plan], plan },
+    { error: "rate_limited", message: dailyMessage[plan], plan, limit_scope: exceeded.key.includes("ip:") ? "network" : "daily" },
     { "Retry-After": String(secondsUntil(nextUTCMidnight(now), now)) },
   );
 }
@@ -300,26 +301,48 @@ async function issueKey(request: Request, env: Env, now: number, service: "stt" 
 
   // Keys per minute count 1; minutes per day are tracked in charged seconds.
   const limits = readLimits(env);
-  const charges = chargesFor(caller, now, service === "tts" ? "tts:" : "", limits.chargeSeconds, {
+  const policy = plan === "free" ? await allowanceFor(caller, env) : null;
+  const daySeconds = Math.floor((nextUTCMidnight(now) - now) / 1000);
+  if (policy && service === "stt" && daySeconds < 2) {
+    return error(429, "rate_limited", "Try again later.", 2);
+  }
+  const listening = policy && service === "stt" ? await reserveListening(env.DB, caller, Math.floor(now / 86_400_000),
+    60 * (userHash ? policy.signed_in_minutes : policy.signed_out_minutes),
+    Math.min(limits.chargeSeconds, limits.maxSessionSeconds, daySeconds - 1)) : null;
+  if (listening && !listening.seconds && policy) {
+    await observeAllowance(env.DB, caller, policy, true).catch(() => console.error("Allowance reporting failed"));
+    return json(429, { error: "rate_limited", message: "Today's free translation time is used up.", plan, limit_scope: "listening", allowance: policy },
+      { "Retry-After": String(secondsUntil(nextUTCMidnight(now), now)) });
+  }
+  const charges = chargesFor(caller, now, service === "tts" ? "tts:" : "", listening?.seconds ?? limits.chargeSeconds, {
     owner:
       plan === "pro"
         ? { perMinute: limits.proKeysPerMinute, perDay: limits.proSecondsPerDay }
-        : { perMinute: limits.userKeysPerMinute, perDay: limits.userSecondsPerDay },
-    install: { perMinute: limits.installKeysPerMinute, perDay: limits.installSecondsPerDay },
+        : { perMinute: limits.userKeysPerMinute, perDay: 60 * policy!.signed_in_minutes },
+    install: { perMinute: limits.installKeysPerMinute, perDay: policy ? 60 * policy.signed_out_minutes : limits.installSecondsPerDay },
     ip: { perMinute: limits.ipKeysPerMinute, perDay: limits.ipSecondsPerDay },
     globalPerDay: limits.globalKeysPerDay,
-  });
+  }).filter(c => !listening || c.window !== "day" || c.key.startsWith("ip:"));
+  const release = async () => {
+    if (listening) await env.DB.prepare("DELETE FROM listening_grants WHERE id=?").bind(listening.id).run();
+  };
   const totals = await applyCharges(env, charges, now, plan, {
     free: "Today's free translation time is used up.",
     pro: "Today's translation time is used up.",
   });
-  if (totals instanceof Response) return totals;
+  if (totals instanceof Response) {
+    await release();
+    return totals;
+  }
 
   // A session may run only as long as the day's budgets have left, counting this key.
   const remaining = charges
     .map((c, i) => (c.window === "day" ? c.limit - totals[i] + c.amount : Number.POSITIVE_INFINITY))
     .reduce((a, b) => Math.min(a, b));
-  const maxSession = Math.max(1, Math.min(limits.maxSessionSeconds, remaining));
+  const maxSession = Math.max(1, Math.min(listening?.seconds ?? limits.maxSessionSeconds, remaining));
+  // A free key opened at the very end of its validity still belongs to the
+  // day that funded it. Shorten the key validity close to the UTC reset.
+  const keyTTL = listening ? Math.min(limits.keyTTLSeconds, daySeconds - maxSession) : limits.keyTTLSeconds;
 
   const regions = regionOrder(request, env);
   const minted = await mint(
@@ -335,28 +358,31 @@ async function issueKey(request: Request, env: Env, now: number, service: "stt" 
         }
       : {
           usage_type: "transcribe_websocket",
-          expires_in_seconds: limits.keyTTLSeconds,
+          expires_in_seconds: keyTTL,
           single_use: true,
           max_session_duration_seconds: maxSession,
           client_reference_id: subscriptionHash ?? userHash ?? installHash,
         },
   );
   if (!minted.ok) {
+    await release();
     await refund(env, charges);
     return error(502, "upstream", minted.unreachable ? "Couldn't reach Soniox." : "Soniox didn't issue a key.", minted.unreachable ? 2 : 5);
   }
+  if (listening && policy) await observeAllowance(env.DB, caller, policy, false).catch(() => console.error("Allowance reporting failed"));
 
   // `expires_in_seconds` lets the app time the key by its own clock.
   // `regions` lists every region the app may probe and ask for.
   return json(200, {
     api_key: minted.apiKey,
     expires_at: minted.expiresAt,
-    expires_in_seconds: limits.keyTTLSeconds,
+    expires_in_seconds: keyTTL,
     max_session_seconds: maxSession,
     region: minted.region,
     websocket_url: websocketOf(minted.region, service),
     regions: Object.fromEntries(regions.map((r) => [r, websocketOf(r, service)])),
     plan,
+    allowance: policy,
   });
 }
 
@@ -389,9 +415,9 @@ async function mint(env: Env, regions: Region[], body: object): Promise<Minted> 
       console.error("Soniox returned", region, upstream.status, await upstream.text());
       continue;
     }
-    const json = (await upstream.json()) as { api_key?: unknown; expires_at?: unknown };
-    if (typeof json.api_key !== "string" || typeof json.expires_at !== "string") {
-      console.error("Unexpected Soniox response shape", region, Object.keys(json));
+    const json = await upstream.json<{ api_key?: unknown; expires_at?: unknown }>().catch(() => null);
+    if (typeof json?.api_key !== "string" || typeof json.expires_at !== "string") {
+      console.error("Unexpected Soniox response shape", region);
       continue;
     }
     return { ok: true, region, apiKey: json.api_key, expiresAt: json.expires_at };

@@ -124,6 +124,11 @@ export function overviewPage(access: Access, data: Overview) {
     : '<p class="empty">No attributed installs in this period.</p>';
   return page("overview", access, `<p class="intro">App usage, account growth and store activity <span>·</span> ${date(data.now)} UTC</p>
     ${appUsage(data.usage)}
+    ${data.allowances?.length ? `<section class="panel"><h2>Daily free time tests</h2><div class="scroll"><table>
+      <thead><tr><th>Test</th><th>Variant</th><th>Sign-in state</th><th>Daily minutes</th><th>Listeners</th><th>Reached limit</th><th>Limit rate</th></tr></thead>
+      <tbody>${data.allowances.map(r => `<tr><th>${escape(r.experiment)}</th><td>${escape(r.arm)}</td><td>${escape(r.tier)}</td><td>${r.minutes}</td>
+      <td>${number(r.listeners)}</td><td>${number(r.reached_limit)}</td><td>${(100*r.reached_limit/r.listeners).toFixed(1)}%</td></tr>`).join("")}</tbody>
+      </table></div><small>Each installation or signed-in account counts once per test, starting with a listening request.</small></section>` : ""}
     ${paywallPanel(data.paywalls ?? [], data.paywallFollowUp ?? [])}
     <section class="metrics" aria-label="Summary">
     ${metric("Registered users", data.accounts, "Current Lively accounts")}

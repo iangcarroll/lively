@@ -23,6 +23,21 @@ final class Pro {
     /// Set when a free day's allowance runs out, so the app can offer Pro.
     var freeLimitReached = false
 
+    private var allowance: FreeAllowance?
+    private var allowanceToken: String?
+    var allowanceDetail: String {
+        if Self.isDemo { return FreeAllowance.preview.detail }
+        if allowanceToken == Account.shared?.token, let allowance { return allowance.detail }
+        return String(localized: "Daily free translation time")
+    }
+    func refreshAllowance() async {
+        guard !Self.isDemo else { return }
+        let token = Account.shared?.token
+        guard let updated = await FreeAllowance.fetch(token: token), Account.shared?.token == token else { return }
+        allowance = updated
+        allowanceToken = token
+    }
+
     /// One way to pay, as the store shows it.
     struct Offer: Identifiable {
         let id: String

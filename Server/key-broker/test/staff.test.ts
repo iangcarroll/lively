@@ -205,6 +205,28 @@ describe("staff access", () => {
     expect((await policy.EXPERIMENTS.list())[0].state).toBe("running");
   });
 
+  it("starts and ends daily allowance tests through the manager form with revision checks", async () => {
+    const experiments = new StaffExperiments(createExecutionContext(), env);
+    const policy = { ...bindings, STAFF_PAYWALL_MANAGER_IDS: support, EXPERIMENTS: experiments };
+    const config = await experiments.allowance();
+    async function submit(actor: string, action: string, revision: number, signedIn = 20) {
+      return staff.fetch(staffRequest("/paywalls", actor, {method:"POST",
+        headers:{Origin:origin,"Content-Type":"application/x-www-form-urlencoded"},
+        body:new URLSearchParams({action,revision:String(revision),id:"time-study",percent:"25",signed_out_minutes:"3",
+          signed_in_minutes:String(signedIn)})}),policy,context(actor));
+    }
+    expect((await submit(analyst,"start-allowance",config.revision)).status).toBe(403);
+    expect((await submit(support,"start-allowance",config.revision,2)).status).toBe(400);
+    const started = await submit(support,"start-allowance",config.revision);
+    expect(started.status).toBe(200);
+    expect(await started.text()).toContain("End allowance test");
+    expect((await submit(support,"stop-allowance",config.revision)).status).toBe(409);
+    const active = await experiments.allowance();
+    expect(active).toMatchObject({active:1,signed_in_minutes:20,percent:25});
+    expect((await submit(support,"stop-allowance",active.revision)).status).toBe(200);
+    expect((await experiments.allowance()).active).toBe(0);
+  });
+
   it("serves the overview over RPC when Cloudflare authenticates the analyst without reporting a sign-in method", async () => {
     const res = await staff.fetch(staffRequest("/", analyst), { ...bindings, REPORTS: workers.StaffReports }, context(analyst));
     expect(res.status).toBe(200);

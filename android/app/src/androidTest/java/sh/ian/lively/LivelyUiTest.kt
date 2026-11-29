@@ -269,7 +269,7 @@ class LivelyUiTest {
         waitForText("That's today's free time")
         compose.onNodeWithText("Today's free translation time is used up.").assertDoesNotExist()
         compose.onNodeWithText("Get Lively Pro").assertDoesNotExist()
-        compose.onNodeWithText("Sign in for another free hour").assertIsDisplayed()
+        compose.onNodeWithText("Sign in for more free time").assertIsDisplayed()
         compose.onNodeWithTag("plan-year").assertIsSelected()
         // Going back leaves no alert behind, and doesn't open it again.
         compose.onNodeWithContentDescription("Back").performClick()

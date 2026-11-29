@@ -47,10 +47,10 @@
     "MAX_SESSION_SECONDS": "7200",
     "KEY_CHARGE_SECONDS": "120",
     "PER_INSTALL_KEYS_PER_MINUTE": "6",
-    "PER_INSTALL_MINUTES_PER_DAY": "60",
+    "PER_INSTALL_MINUTES_PER_DAY": "5",
     // Signed-in accounts get these instead of the per-install limits.
     "PER_USER_KEYS_PER_MINUTE": "10",
-    "PER_USER_MINUTES_PER_DAY": "120",
+    "PER_USER_MINUTES_PER_DAY": "30",
     // Lively Pro: a subscription, or an account with `free_pro`. A fair-use cap.
     "PRO_KEYS_PER_MINUTE": "10",
     "PRO_MINUTES_PER_DAY": "600",

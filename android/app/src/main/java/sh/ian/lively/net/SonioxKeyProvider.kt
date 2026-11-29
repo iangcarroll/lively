@@ -51,6 +51,7 @@ class SonioxKeyProvider(
         fun accountTokenRejected(token: String)
         /** The current Lively Pro purchase's Google Play token. */
         val playPurchaseToken: String?
+        val allowsSpare: Boolean get() = true
         fun freeLimitReached()
     }
 
@@ -91,16 +92,19 @@ class SonioxKeyProvider(
             // A spare minted for the old region won't work in the new one.
             val hadSpare = spare != null
             spare = null
-            if (refreshJob != null || hadSpare) scope.launch { runCatching { fillSpare() } }
+            if (allowsSpare && (refreshJob != null || hadSpare)) scope.launch { runCatching { fillSpare() } }
         }
     }
 
     /** Keeps a fresh spare key while listening. */
+    val allowsSpare get() = identity.allowsSpare
+
     fun startRefreshing() {
+        if (!allowsSpare) return
         regions.startPeriodicProbing()
         refreshJob?.cancel()
         refreshJob = scope.launch {
-            while (isActive) {
+            while (isActive && allowsSpare) {
                 val due = spare?.refreshAt ?: now()
                 if (due > now()) {
                     delay(due - now())
@@ -124,6 +128,7 @@ class SonioxKeyProvider(
      * so this runs when the app comes forward, never on a timer.
      */
     fun prefetch() {
+        if (!allowsSpare) return
         spare?.let { if (it.requestedRegion == regions.choice && it.expiresAt - now() > 60_000) return }
         scope.launch { runCatching { fillSpare() } }
     }
@@ -132,7 +137,7 @@ class SonioxKeyProvider(
     fun dropSpare() {
         if (spare == null) return
         spare = null
-        if (refreshJob != null) scope.launch { runCatching { fillSpare() } }
+        if (allowsSpare && refreshJob != null) scope.launch { runCatching { fillSpare() } }
     }
 
     fun stopRefreshing() {
@@ -146,6 +151,7 @@ class SonioxKeyProvider(
      * different one and starts fetching the next spare.
      */
     suspend fun takeKey(): Key {
+        if (!allowsSpare) return requestKey(endpoint).key
         repeat(3) {
             val key = spare
             if (key != null && key.isFresh && key.requestedRegion == regions.choice) {
@@ -212,8 +218,8 @@ class SonioxKeyProvider(
             val retryAfter = response.header("Retry-After")?.toDoubleOrNull() ?: 0.0
             throw when {
                 // A per-minute limit clears quickly; reconnecting with backoff gets past it.
-                response.code == 429 && retryAfter <= 60 -> IOException(modelString(R.string.rate_limited) { "Rate limited" })
-                response.code == 429 && body?.string("plan") == "free" -> {
+                response.code == 429 && body?.string("plan") == null && retryAfter <= 60 -> IOException(modelString(R.string.rate_limited) { "Rate limited" })
+                response.code == 429 && body?.string("plan") == "free" && endpoint == this.endpoint && body.string("limit_scope") != "network" -> {
                     identity.freeLimitReached()
                     SocketSetupException(message ?: modelString(R.string.todays_free_translation_time_is_used_up) { "Today's free translation time is used up." })
                 }

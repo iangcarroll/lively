@@ -96,7 +96,6 @@
 "Deleting voice files…" = "Eliminando archivos de voz…";
 "Detected when they speak" = "Se detecta al hablar";
 "Done" = "Listo";
-"Double the hour you get without an account." = "Al iniciar sesión, pasas de una a dos horas gratis al día.";
 "Download" = "Descargar";
 "Download languages" = "Descargar idiomas";
 "Download needed" = "Descarga necesaria";
@@ -128,9 +127,7 @@
 "Fix what was heard" = "Corregir lo escuchado";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "Se ajusta al nivel de ruido de la habitación y solo capta voces notablemente más altas que el fondo.";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "Para audio sin conexión, descarga las voces en la Biblioteca de voces sin conexión y selecciona Voces descargadas en Voz a voz. Elige el idioma del hablante antes de hablar. Las descargas del sistema pueden continuar tras cancelar la preparación.";
-"Free gives you an hour a day, or two when you're signed in." = "La versión gratuita ofrece una hora al día, o dos cuando inicias sesión.";
 "Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "Las traducciones gratuitas se reactivarán mañana. Lively Pro te da 10 horas al día.";
-"Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro." = "Las traducciones gratuitas se reactivarán mañana. Inicia sesión para obtener otra hora hoy, o consigue 10 horas diarias con Pro.";
 "Get 10 hours a day" = "Obtén 10 horas al día";
 "Get Started" = "Comenzar";
 "Handshake timed out" = "Tiempo de espera agotado en el saludo";
@@ -208,7 +205,6 @@
 "Only the people right by the phone. For loud places like restaurants and stations." = "Solo las personas justo al lado del teléfono. Para lugares ruidosos como restaurantes y estaciones.";
 "Open Settings" = "Abrir Ajustes";
 "Open in Maps" = "Abrir en Maps";
-"Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day." = "Opcional, y tarda unos segundos. Iniciar sesión duplica tu tiempo gratuito de traducción a dos horas al día.";
 "Original transcript unavailable" = "Transcripción original no disponible";
 "Original voice needs internet; translations stay visible." = "La voz original necesita Internet; las traducciones siguen siendo visibles.";
 "Original voice · online" = "Voz original · online";
@@ -265,7 +261,6 @@
 "Sets your language and the local language when you arrive in another country. Lively uses your approximate location only to look up the country." = "Configura tu idioma y el local al llegar a otro país. Lively usa tu ubicación aproximada solo para buscar el país.";
 "Settings" = "Ajustes";
 "Sign Out" = "Cerrar sesión";
-"Sign in for another free hour" = "Inicia sesión para otra hora gratis";
 "Sign in on each one; your allowance comes along." = "Inicia sesión en cada uno; tu cuota te acompaña.";
 "Sign in to Lively" = "Iniciar sesión en Lively";
 "Sign out of Lively?" = "¿Cerrar sesión en Lively?";
@@ -344,8 +339,6 @@
 "Translations into %@ play through your current audio output. Listening pauses during speaker playback." = "Las traducciones a %@ se reproducen a través de tu salida de audio actual. La escucha se pausa durante la reproducción del altavoz.";
 "Translations play through your current audio output. Listening pauses during speaker playback." = "Las traducciones se reproducen a través de tu salida de audio actual. La escucha se pausa durante la reproducción por el altavoz.";
 "Try again" = "Reintentar";
-"Two free hours a day instead of one" = "Dos horas gratuitas al día en lugar de una";
-"Two hours a day, free" = "Dos horas al día, gratis";
 "Type to translate" = "Escribe para traducir";
 "Unavailable on this device" = "No disponible en este dispositivo";
 "Up to 10 hours of translation a day." = "Hasta 10 horas de traducción al día.";
@@ -398,3 +391,7 @@
 "7 days free" = "7 días gratis";
 "First 7 days free." = "Los primeros 7 días son gratis.";
 "Start free trial" = "Iniciar prueba gratuita";
+"Daily free translation time" = "Tiempo diario de traducción gratis";
+"Sign in for more free time" = "Inicia sesión para tener más tiempo gratis";
+"%lld min signed out · %lld min signed in" = "%lld min sin iniciar sesión · %lld min con sesión iniciada";
+"%lld min of free time a day" = "%lld min gratis al día";

@@ -212,14 +212,29 @@ describe("email sign-in", () => {
 });
 
 describe("signed-in keys", () => {
+  it("carries anonymous listening into the account day and shares the remainder on another device", async () => {
+    const { token } = await signIn();
+    const accountRequest = keyRequest(token);
+    const anonymous = new Request(accountRequest);
+    anonymous.headers.delete("Authorization");
+    const policy = { ...local, PER_INSTALL_MINUTES_PER_DAY: "1", PER_USER_MINUTES_PER_DAY: "3" };
+    const first = await issueSonioxKey(anonymous, policy, NOW);
+    expect(await first.json()).toMatchObject({ max_session_seconds: 60, allowance: { signed_out_minutes: 1, signed_in_minutes: 3 } });
+    expect((await issueSonioxKey(anonymous, policy, NOW)).status).toBe(429);
+    const continuation = await issueSonioxKey(accountRequest, policy, NOW);
+    expect(await continuation.json()).toMatchObject({ max_session_seconds: 120 });
+    expect((await issueSonioxKey(keyRequest(token), policy, NOW)).status).toBe(429);
+    expect((await issueSonioxKey(anonymous, policy, NOW)).status).toBe(429);
+    expect((await issueSonioxKey(keyRequest(token), policy, NOW + 86_400_000)).status).toBe(200);
+  });
+
   it("charges the account instead of the install", async () => {
     const { token, user } = await signIn();
     const response = await worker.fetch(keyRequest(token), local);
     expect(response.status).toBe(200);
     const sent = JSON.parse((soniox.mock.calls[0] as [string, RequestInit])[1].body as string);
     expect(sent.client_reference_id).toBe(await hash(`user:${user.id}`));
-    // A free account's 120 minutes a day, the most one session can run.
-    expect(sent.max_session_duration_seconds).toBe(7200);
+    expect(sent.max_session_duration_seconds).toBe(Number(local.KEY_CHARGE_SECONDS));
   });
 
   it("gives accounts their own daily budget across installs", async () => {

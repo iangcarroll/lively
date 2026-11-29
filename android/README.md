@@ -102,7 +102,7 @@ broker, account and Pro allowance:
   ([Server/key-broker](../Server/key-broker/README.md#google-play-subscriptions)).
   The Pro screen keeps both plans and Subscribe in view, yearly first with
   what it saves. A used-up free day opens it in place of an alert, with
-  sign-in offered as the free way to another hour.
+  sign-in offered for the larger account allowance. Hosted live translation defaults to five minutes a day signed out and 30 signed in. The broker returns and enforces the assigned limits.
 - The languages change from the conversation: tap a language tag in
   face-to-face, or the pair button over the transcript.
 - After a couple of conversations of four turns or more, asks once for a

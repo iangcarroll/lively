@@ -9,7 +9,7 @@ import { styles } from "./styles";
 
 const ORIGIN = "https://admin-lively.cautela.hk";
 export interface ConsoleEnv extends StaffPolicy {
-  EXPERIMENTS?: Pick<StaffExperiments, "list" | "create" | "change">;
+  EXPERIMENTS?: Pick<StaffExperiments, "list" | "create" | "change" | "allowance" | "setAllowance">;
   BIDS: Pick<StaffBids, "list" | "get" | "update">;
   STAFF_READ_LIMIT: RateLimit;
   REPORTS: Pick<StaffReports, "overview" | "account" | "recentSubscriptions" | "subscription">;
@@ -86,17 +86,17 @@ export default {
         const service = env.EXPERIMENTS;
         if (!service) return response("Paywall management is unavailable.", 503);
         if (request.method === "GET") {
-          audit("viewed"); return response(experimentsPage(access, await service.list()), 200, "text/html");
+          audit("viewed"); return response(experimentsPage(access, await service.list(), undefined, await service.allowance()), 200, "text/html");
         }
         if (request.method !== "POST") return response("Method not allowed", 405);
         const form = await readForm(request);
         if (!form) return response("Submit changes from the console.", 400);
         const input = Object.fromEntries(form);
         action = "paywall_update";
-        const result = input.action === "create" ? await service.create(input)
+        const result = ["start-allowance", "stop-allowance"].includes(input.action) ? await service.setAllowance(input) : input.action === "create" ? await service.create(input)
           : await service.change(input.id, Number(input.revision), input.action);
         audit(result);
-        return response(experimentsPage(access, await service.list(), result), { saved: 200, invalid: 400, conflict: 409 }[result], "text/html");
+        return response(experimentsPage(access, await service.list(), result, await service.allowance()), { saved: 200, invalid: 400, conflict: 409 }[result], "text/html");
       }
       if (section === "bids") {
         try {

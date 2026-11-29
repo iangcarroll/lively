@@ -1,4 +1,5 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
+import type { AllowanceSettings } from "../allowances";
 import type { Env } from "../broker";
 import { offerings, type Variant } from "../offerings";
 
@@ -21,6 +22,29 @@ const catalog = new Set<string>(Object.values(offerings).flat());
 // Only the role-gated staff worker has this binding. Audience, offerings and
 // weights are immutable once created so a result always describes one treatment.
 export class StaffExperiments extends WorkerEntrypoint<Env> {
+  async allowance() {
+    const settings = await this.env.DB.prepare("SELECT * FROM allowance_settings WHERE singleton=1").first<AllowanceSettings>();
+    if (!settings) throw Error("Missing allowance settings");
+    return { ...settings, defaultOut: Number(this.env.PER_INSTALL_MINUTES_PER_DAY), defaultIn: Number(this.env.PER_USER_MINUTES_PER_DAY) };
+  }
+
+  async setAllowance(input: Record<string, string>): Promise<ExperimentResult> {
+    const revision = Number(input.revision);
+    if (!Number.isSafeInteger(revision)) return "invalid";
+    let statement;
+    if (input.action === "stop-allowance") {
+      statement = this.env.DB.prepare("UPDATE allowance_settings SET active=0, revision=revision+1 WHERE singleton=1 AND revision=? AND active=1").bind(revision);
+    } else if (input.action === "start-allowance") {
+      const signedOut = Number(input.signed_out_minutes), signedIn = Number(input.signed_in_minutes), percent = Number(input.percent);
+      if (!/^[a-z][a-z0-9-]{1,47}$/.test(input.id ?? "") || ![signedOut,signedIn,percent].every(Number.isSafeInteger) ||
+          signedOut < 1 || signedIn <= signedOut || signedIn > 600 || percent < 1 || percent > 99) return "invalid";
+      statement = this.env.DB.prepare(`UPDATE allowance_settings SET active=1, revision=revision+1,
+        id=?, percent=?, signed_out_minutes=?, signed_in_minutes=? WHERE singleton=1 AND revision=? AND active=0`)
+        .bind(input.id,percent,signedOut,signedIn,revision);
+    } else return "invalid";
+    return (await statement.run()).meta.changes ? "saved" : "conflict";
+  }
+
   async list(): Promise<Experiment[]> {
     return (await this.env.DB.prepare("SELECT * FROM paywall_experiments ORDER BY created_ms DESC,id").all<Experiment>()).results;
   }

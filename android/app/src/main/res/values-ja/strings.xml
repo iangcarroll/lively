@@ -77,7 +77,7 @@
     <string name="delete_account_subscription_notice">これにより、Livelyのサーバーからメールアドレスとアカウントが削除され、元に戻すことはできません。Lively Proのサブスクリプションはキャンセルされません。</string>
     <string name="delete_your_lively_account">Lively アカウントを削除しますか？</string>
     <string name="detected_when_they_speak">相手が話すと自動で判別します</string>
-    <string name="double_the_hour_you_get_without_an_account">サインインすると、無料の利用時間が1日1時間から2時間になります。</string>
+
     <string name="edit">編集</string>
     <string name="edit_or_delete">編集または削除</string>
     <string name="email">メールアドレス</string>
@@ -99,8 +99,8 @@
     <string name="first_language">第一言語</string>
     <string name="fix_what_was_heard">聞き取れた内容を修正</string>
     <string name="free_limit_signed_in">無料翻訳は明日利用可能になります。Lively Proなら1日10時間ご利用いただけます。</string>
-    <string name="free_limit_signed_out">無料翻訳は明日利用可能になります。今日はサインインしてさらに1時間、またはProプランで1日10時間ご利用ください。</string>
-    <string name="free_plan_allowance">無料プランでは1日1時間（サインイン時は2時間）ご利用いただけます。</string>
+
+
     <string name="free_text_limit">本日の無料テキスト翻訳利用枠に達しました。</string>
     <string name="get_10_hours_a_day">1日10時間の利用権を取得</string>
     <string name="get_started">始める</string>
@@ -160,7 +160,7 @@
     <string name="on_all_your_devices">すべてのデバイスで</string>
     <string name="onboarding_automatic_languages_body">読む・聞く言語を選択します。Livelyは相手が話した言語を自動検出します。自動検出にはインターネットを使用します。</string>
     <string name="onboarding_pair_languages_body">Livelyは両方の言語を聞き取り、互いに翻訳します。いつでも変更できます。</string>
-    <string name="onboarding_sign_in_body">サインインは任意で、数秒で完了します。サインインすると、無料で翻訳できる時間が1日1時間から2時間に増えます。</string>
+
     <string name="onboarding_table_body">そのまま話してください。Lively が話し手を聞き分け、それぞれの言語で画面の半分ずつに会話を表示します。</string>
     <string name="onboarding_welcome_body">誰とでも、顔を合わせて会話を。Lively は%1$d言語に対応し、二人の会話をその場で翻訳します。</string>
     <string name="open_in_maps">マップで開く</string>
@@ -214,7 +214,7 @@
     <string name="settings_pair_only_footer">Livelyはこのペアの言語を聞き取り、双方向に翻訳します。もう一方の言語を自動検出するには、エンジンとしてSonioxが必要です。</string>
     <string name="share">共有</string>
     <string name="show_key">キーを表示</string>
-    <string name="sign_in_for_another_free_hour">サインインして無料の1時間を取得</string>
+
     <string name="sign_in_to_lively">Livelyにサインイン</string>
     <string name="sign_out">サインアウト</string>
     <string name="sign_out_allowance_notice">このデバイスの1日あたりの翻訳時間に戻ります。</string>
@@ -281,8 +281,8 @@
     <string name="translation_service_no_response">翻訳サービスから応答がありませんでした。</string>
     <string name="translation_service_unreachable">翻訳サービスに接続できませんでした。</string>
     <string name="try_again">再試行</string>
-    <string name="two_free_hours_a_day_instead_of_one">無料の翻訳時間が1日1時間から2時間に</string>
-    <string name="two_hours_a_day_free">毎日2時間まで無料</string>
+
+
     <string name="type_to_translate">翻訳するには入力してください</string>
     <string name="undeliverable_email">Lively はそのアドレスにメールを送信できません。</string>
     <string name="up_to_10_hours_of_translation_a_day">1日最大10時間翻訳可能。</string>
@@ -315,4 +315,8 @@
     <string name="seven_days_free">7日間無料</string>
     <string name="first_week_free">最初の7日間は無料です。</string>
     <string name="start_free_trial">無料トライアルを開始</string>
+    <string name="daily_free_time">1日の無料翻訳時間</string>
+    <string name="sign_in_more_time">サインインして無料時間を増やす</string>
+    <string name="free_time_comparison">サインイン前は%1$d分 · サインイン後は%2$d分</string>
+    <string name="free_time_minutes">1日%1$d分無料</string>
 </resources>

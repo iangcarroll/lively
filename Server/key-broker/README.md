@@ -74,11 +74,11 @@ limits cap what that costs:
 | Variable | Default | Limit |
 |---|---|---|
 | `PER_INSTALL_KEYS_PER_MINUTE` | 6 | keys per install per minute |
-| `PER_INSTALL_MINUTES_PER_DAY` | 60 | listening minutes per install per UTC day |
+| `PER_INSTALL_MINUTES_PER_DAY` | 5 | listening minutes per install per UTC day |
 | `PER_IP_KEYS_PER_MINUTE` | 30 | keys per IP per minute (IPv6 by /64) |
 | `PER_IP_MINUTES_PER_DAY` | 1440 | listening minutes per IP per UTC day (anonymous only) |
 | `PER_USER_KEYS_PER_MINUTE` | 10 | keys per account per minute |
-| `PER_USER_MINUTES_PER_DAY` | 120 | listening minutes per account per UTC day |
+| `PER_USER_MINUTES_PER_DAY` | 30 | listening minutes per account per UTC day |
 | `PRO_KEYS_PER_MINUTE` | 10 | keys per Pro subscription or account per minute |
 | `PRO_MINUTES_PER_DAY` | 600 | listening minutes per Pro subscription or account per UTC day |
 | `GLOBAL_KEYS_PER_DAY` | 100000 | keys for everyone per UTC day |
@@ -92,14 +92,36 @@ per-minute limit and the global cap still apply. Its keys carry the account's
 hash as `client_reference_id`. A token that isn't valid gets 401
 `signed_out`; the app then drops it and asks again anonymously.
 
-Listening time is estimated from keys. Keys live 5 minutes, so the app's
-spare key outlasts a few minutes of broker trouble (common on mainland China
-networks), and the app replaces it a minute before it expires, about every
-240 s. Each key counts as 120 s: steady listening is undercounted about 2×,
-but each reconnect, catch-up or handover session on a flaky network also
-takes a key, and those shouldn't use up a day's budget. A client that skips the
-refresh and holds one session open is still bounded, because each key's
-`max_session_duration_seconds` is capped at what's left of the day's budget.
+### Free listening allowances
+
+Hosted live translation grants at most five minutes per UTC day to a signed-out
+installation and 30 minutes to a signed-in account by default. A signed-in
+account shares its budget across devices. Signing in carries that device’s
+anonymous listening into the account’s day. Signed-out listening on the same
+device also counts previous signed-in use. Pro retains its existing fair-use
+budget. Text requests and spoken readback have separate provider limits.
+
+The broker reserves at most `KEY_CHARGE_SECONDS` per single-use free listening
+key and sets the provider's maximum connection duration to the exact grant.
+Concurrent requests share the same daily ledger. The final grant can be
+shorter. Failed mints release the reservation. Closing a connection early can
+leave unused seconds in its grant. Free clients request keys when they start
+listening. Pro clients can continue prewarming and refreshing spare keys.
+
+Clients read `POST /v1/allowance` with their installation ID and optional
+account bearer token. Reading a limit spends no time. The same policy is
+returned on free key issuance and daily exhaustion. The app opens the Pro
+paywall on exhaustion and offers sign-in to signed-out users.
+
+The defaults are configured through `PER_INSTALL_MINUTES_PER_DAY` and
+`PER_USER_MINUTES_PER_DAY`. In the staff console open **Paywalls → Daily free
+time**, enter a test name, B's signed-out and signed-in minutes and its traffic
+percentage. A receives the defaults. B receives the entered values. End the
+test to return everyone to the defaults. Starting another run records a new
+cohort. Signed-out assignments use the installation and signed-in assignments
+use the account across devices. **Overview → Daily free time tests** shows
+distinct listeners and how often they reach the cap by run, arm and sign-in
+state. The same aggregates are available in the D1 view `allowance_results`.
 
 To cut off one install or account without a redeploy, add its hash (the
 `client_reference_id` in Soniox's usage logs) to the D1 table:
@@ -230,7 +252,8 @@ access to subscription and order details. Test purchases are excluded from
 monetary results. Verify delivery before enabling Android enrollment.
 Set the broker's `PAYWALL_PLAY_PRODUCTION_BUILDS` to the comma-separated version
 codes distributed on the Play production track. Add a version when it reaches
-production. Internal-only versions and debug builds use the default paywall.
+production. Internal-only versions cannot enroll new participants. Returning
+participants keep their offering across version updates. Debug builds use the default paywall.
 On a production build, Google first identifies a license tester when verifying
 a test purchase. From then on the broker excludes the installation from every
 experiment report and from further assignments.

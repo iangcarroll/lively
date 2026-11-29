@@ -610,7 +610,7 @@ private fun AccountRow(email: String?, onClick: () -> Unit) {
                 overflow = TextOverflow.MiddleEllipsis,
             )
             Text(
-                if (email == null) stringResource(R.string.two_free_hours_a_day_instead_of_one) else stringResource(R.string.account),
+                if (email == null) stringResource(R.string.sign_in_more_time) else stringResource(R.string.account),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

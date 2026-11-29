@@ -48,6 +48,7 @@ class BrokerClientTest {
         MockResponse.Builder().code(code).body(body).apply { headers.forEach { (k, v) -> addHeader(k, v) } }.addHeader("Content-Type", "application/json").build()
 
     private class Identity : SonioxKeyProvider.Identity {
+        override var allowsSpare = true
         override var accountToken: String? = null
         val rejected = mutableListOf<String>()
         override fun accountTokenRejected(token: String) { rejected += token; accountToken = null }
@@ -91,8 +92,17 @@ class BrokerClientTest {
         assertNull(server.takeRequest().headers["Authorization"])
     }
 
+    @Test fun freeListeningOnlyRequestsAKeyOnDemand() = runTest {
+        val provider = provider(Identity().apply { allowsSpare = false })
+        provider.prefetch()
+        provider.startRefreshing()
+        server.enqueue(json(200, key))
+        assertEquals("temp-1", provider.takeKey().value)
+        assertEquals(1, server.requestCount)
+    }
+
     @Test fun aSpentFreeDayOffersPro() = runTest {
-        server.enqueue(json(429, """{"error":"rate_limited","message":"Today's free translation time is used up.","plan":"free"}""", mapOf("Retry-After" to "40000")))
+        server.enqueue(json(429, """{"error":"rate_limited","message":"Today's free translation time is used up.","plan":"free"}""", mapOf("Retry-After" to "30")))
         val identity = Identity()
         try {
             provider(identity).takeKey()
