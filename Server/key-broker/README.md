@@ -556,9 +556,20 @@ report to tap-through new downloads. Search Match can omit the keyword.
 For broad match, the keyword is the bid term. Apple does not provide the
 customer's search phrase. The staff overview displays a new keyword by ID as soon
 as an attributed install arrives. If Apple omits the ID, the report groups it
-under “Unreported keyword.” Adding the name and match type to
-`apple_ads_keywords` also labels earlier cohorts for that ID. Add new Lively campaign IDs to
-`APPLE_ADS_CAMPAIGN_IDS` before enabling delivery.
+under “Unreported keyword.” The hourly broker job looks up uncatalogued IDs
+through the Apple Ads Platform API when reporting credentials are configured.
+It caches the bid term and match type, which also names earlier cohorts.
+Add new Lively campaign IDs to `APPLE_ADS_CAMPAIGN_IDS` before enabling delivery.
+
+For automatic name lookup, grant an API user **API Read Only** for Lively’s
+campaign group and register its P-256 public key in Apple Ads. Configure the
+broker Worker secret `APPLE_ADS_REPORTING` as a JSON object with `adAccountId`,
+`clientId`, `teamId`, `keyId` and `privateKey`. The private key must be PEM
+PKCS#8 (`BEGIN PRIVATE KEY`). Supply the secret on stdin to
+`npx wrangler secret put APPLE_ADS_REPORTING`. The broker signs short-lived
+client assertions and only asks Apple for matching keyword IDs. Installs and
+first payments are recorded independently of this job.
+[Apple Ads API access](https://ads.apple.com/app-store/help/campaigns/0022-use-the-apple-ads-platform-api) · [Keyword queries](https://developer.apple.com/documentation/apple-ads-platform-api/post-keywords-query)
 
 Each original Apple subscription counts once, after the first verified
 positive-price production charge. Renewals can convert a free trial. Refunds

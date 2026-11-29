@@ -24,7 +24,7 @@ Prioritize English-speaking US travelers who need to ask a real question and und
 | Area | Verified status |
 | --- | --- |
 | Targeting | The five campaigns have 21 exact keywords and three broad keywords. Discovery excludes the original 17 exact keywords at campaign level. [Campaign settings and keyword list](https://github.com/iangcarroll/lively/tree/main/AppStore/apple-ads) |
-| Attribution | The broker and database migration are deployed, production App Store notifications point to the broker, and the launch reporting catalogue covers the original 20 bid keywords. The four November 28 additions are recorded in migration 0009. The updated privacy policy and App Store privacy label are published. [Attribution PR](https://github.com/iangcarroll/lively/pull/19) · [Privacy policy](https://lively.cautela.hk/privacy) |
+| Attribution | The broker and database migration are deployed, production App Store notifications point to the broker, and the launch reporting catalogue covers the original 20 bid keywords. Migration 0009 supplies names for the four November 28 additions. The broker can resolve later keyword IDs through the read-only Apple Ads API once credentials are connected. The updated privacy policy and App Store privacy label are published. [Attribution PR](https://github.com/iangcarroll/lively/pull/19) · [Privacy policy](https://lively.cautela.hk/privacy) |
 | iOS release | The US App Store carries **0.1.2 (202611200104)** with AdServices attribution. It requires iOS 26.0 or later. [Release PR](https://github.com/iangcarroll/lively/pull/20) · [US App Store](https://apps.apple.com/us/app/lively-live-translator/id6835590432) |
 | US product pages | Apple approved all four custom pages and the **Live transcript vs. offline voices** product page optimization test. The four custom ads are enabled in the groups shown below. [Product pages in App Store Connect](https://appstoreconnect.apple.com/apps/6835590432/distribution/productpages) |
 | Localization | The public iOS interface, onboarding and 0.1.2 store listing are in English. Japanese and Traditional Chinese listing copy and screenshots are prepared for a later storefront launch. [Storefront PR](https://github.com/iangcarroll/lively/pull/18) · [Localized assets](https://github.com/iangcarroll/lively/tree/main/AppStore/localizations) |
@@ -51,8 +51,8 @@ At the November 28 Pacific check, Apple’s last-seven-days report (UTC) showed 
 
 | Campaign and group | Target | Previous max per tap | Live max per tap |
 | --- | --- | ---: | ---: |
-| Discovery · Search Match | Automatic matching | $0.70 | $1.75 |
-| Category · Conversation | Exact `voice translator` / `live translator` | $2.76 / $1.00 | $6.00 each |
+| Discovery · Search Match | Automatic matching | $0.70 | $3.00 |
+| Category · Conversation | Exact `voice translator` / `live translator` | $2.76 / $1.00 | $6.00 / $10.00 |
 | Category · Conversation | Exact `conversation translator` | $1.00 | $4.00 |
 | Category · Offline | Exact `offline voice translator` | $0.85 | $4.00 |
 | Category · Offline | Exact `offline translator` / `travel translator` | New | $2.75 / $2.25 |
