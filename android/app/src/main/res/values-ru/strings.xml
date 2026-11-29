@@ -310,4 +310,9 @@
     <string name="your_language">Ваш язык</string>
     <string name="your_soniox_balance_or_budget_is_used_up">Баланс или бюджет Soniox исчерпан.</string>
     <string name="youre_signed_in">Вы вошли в аккаунт</string>
+    <string name="weekly">На неделю</string>
+    <string name="week">неделю</string>
+    <string name="seven_days_free">7 дней бесплатно</string>
+    <string name="first_week_free">Первые 7 дней бесплатно.</string>
+    <string name="start_free_trial">Начать пробный период</string>
 </resources>

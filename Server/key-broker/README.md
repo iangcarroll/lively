@@ -205,6 +205,69 @@ acknowledged and ignored. In App Store Connect, set **App Information › App
 Store Server Notifications** to `https://lively.cautela.hk/v1/appstore/notifications`,
 Version 2, for both Production and Sandbox.
 
+### Paywall experiments
+
+Lively owns offering delivery, random assignment, aggregate analytics, and the
+staff controls. StoreKit and Play Billing supply localized prices, eligibility,
+checkout and restoration. RevenueCat's [experiments](https://www.revenuecat.com/docs/tools/experiments-v1),
+[offer eligibility](https://www.revenuecat.com/docs/tools/paywalls/creating-paywalls/supporting-offers)
+and [targeting](https://www.revenuecat.com/docs/tools/targeting) informed the design.
+
+**Store setup.** Keep the existing yearly and monthly products. Add
+`hk.cautela.lively.pro.yearly_trial` and `hk.cautela.lively.pro.weekly` at the
+same entitlement level in the existing Apple subscription group. Attach a
+single free week to the separate yearly trial product. Configure the equivalent
+Play subscriptions under the `sh.ian.lively.pro.` prefix with a `free-week`
+acquisition offer. Confirm the renewable base prices in each storefront.
+The local US example uses $39.99 yearly, $4.99 monthly and $2.99 weekly.
+
+**Notifications.** Keep the Apple production Server Notifications V2 URL at
+`/v1/appstore/notifications`. Configure Play real-time developer notifications
+with an authenticated Pub/Sub push to `https://lively.cautela.hk/v1/play/notifications`.
+Use that exact URL for the OIDC audience and set the broker's `PLAY_PUSH_EMAIL`
+to the dedicated push service account. The existing Play API identity needs
+access to subscription and order details. Test purchases are excluded from
+monetary results. Verify delivery before enabling Android enrollment.
+[Google Play notifications](https://developer.android.com/google/play/billing/rtdn-reference)
+and [Pub/Sub authentication](https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions).
+
+**Operating a run.** Apply the D1 migration and deploy both Workers. Set
+`STAFF_PAYWALL_MANAGER_IDS` on the staff Worker to authorized Cloudflare
+Access subject UUIDs. Managers open **Paywalls** to create a paused run,
+choose three ordered offerings and weights, select a platform or placement,
+and optionally target a verified iOS Apple Ads keyword ID. The initial
+`plans-v1` run starts paused with equal weights. Start enrolls new eligible
+installs. Pause preserves existing assignments. Roll out serves the selected
+offering to the matching audience. End removes the rule from delivery.
+Create a new run to change a hypothesis, including its weights or products.
+
+**Delivery.** Both apps request an offering at the point of display. New
+experiments enroll when all four supported SKUs are available and the store
+confirms trial eligibility. Returning participants keep their assignment
+while the experiment runs or is paused. If eligibility changes, the store
+price and checkout text reflect the current offer. The default is the original
+yearly/monthly paywall when configuration or products are unavailable.
+A live assignment takes precedence over new targeting matches. Among new
+matches, keyword rules take priority, then placement, platform and recency.
+The client sends the assignment reference to the store at checkout. Verified
+transactions join back to that run even after it ends.
+
+**Reading results.** Analysts use **Overview** to compare assignments, unique
+views and checkout starts, trial starts, trial conversions, paid conversion
+and gross receipts per mature install in the original currency. View and
+checkout signals are best effort. The paid denominator includes every assigned
+install with 14 days of follow-up. Store orders count once, including renewals
+within that window. Refunds, store fees and taxes are not deducted from gross.
+Keyword segments use the Apple Ads keyword and match type, including attribution
+arriving later. Apple does not expose the organic search query. The descriptive
+paid leader uses nonoverlapping 99% Wilson intervals across all three variants.
+Use one planned decision date and consider the revenue tradeoff before rollout.
+Per-keyword comparisons are exploratory. The 60-day follow-up counts distinct
+installs with repeat charges, renewal turned off, billing issues, refunds and
+expiration. These are events observed during follow-up, including customers
+who later recovered. Gross per mature install includes all verified charges
+within 60 days in each currency.
+
 ### Google Play subscriptions
 
 The Android app sells its own products (`PLAY_PRODUCT_IDS`) through Play

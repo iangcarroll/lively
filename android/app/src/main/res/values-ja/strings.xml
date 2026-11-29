@@ -310,4 +310,9 @@
     <string name="your_language">あなたの言語</string>
     <string name="your_soniox_balance_or_budget_is_used_up">Sonioxの残高または予算が不足しています。</string>
     <string name="youre_signed_in">サインイン済み</string>
+    <string name="weekly">週間</string>
+    <string name="week">週</string>
+    <string name="seven_days_free">7日間無料</string>
+    <string name="first_week_free">最初の7日間は無料です。</string>
+    <string name="start_free_trial">無料トライアルを開始</string>
 </resources>

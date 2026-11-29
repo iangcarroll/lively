@@ -11,8 +11,10 @@ struct ProView: View {
 
     private let pro = Pro.shared
     @State private var managing = false
-    /// The chosen plan; until one is tapped, the first, which is yearly.
+    /// The backend orders the plans and the first starts selected.
     @State private var selected: Pro.Offer.ID?
+    @State private var storeState = Pro.StoreState.loading
+    private var placement: String { limitReached ? "limit" : "settings" }
     @State private var buying = false
     @State private var restoring = false
     @State private var errorMessage: String?
@@ -37,7 +39,7 @@ struct ProView: View {
         .navigationBarTitleDisplayMode(.inline)
         .manageSubscriptionsSheet(isPresented: $managing)
         #endif
-        .task { await pro.refresh() }
+
     }
 
     /// Signing in is the free way past a used-up day, where there's an
@@ -88,12 +90,16 @@ struct ProView: View {
                 }
         }
         .background(Color(.canvas))
-        .task { await pro.loadOffers() }
+        .task {
+            await pro.refresh()
+            guard !Task.isCancelled, !pro.isPro else { return }
+            storeState = await pro.loadOffers(placement: placement)
+        }
     }
 
     private var purchaseBar: some View {
         VStack(spacing: 12) {
-            switch pro.store {
+            switch storeState {
             case .loading:
                 ProgressView().frame(minHeight: 120)
             case .unavailable(let message):
@@ -103,17 +109,18 @@ struct ProView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 120)
-            case .ready(let offers):
+            case .ready(let offers, let reference):
                 let chosen = offers.first { $0.id == selected } ?? offers.first
                 VStack(spacing: 10) {
                     ForEach(offers) { offer in
                         PlanCard(offer: offer, selected: offer.id == chosen?.id) { selected = offer.id }
                     }
                 }
+                .task { if let reference { _ = await Paywall.request("view", placement: placement, reference: reference) } }
                 if let chosen {
-                    Button { buy(chosen) } label: {
+                    Button { buy(chosen, reference: reference) } label: {
                         ZStack {
-                            Text("Subscribe").opacity(buying ? 0 : 1)
+                            Text(chosen.freeWeek ? String(localized: "Start free trial") : String(localized: "Subscribe")).opacity(buying ? 0 : 1)
                             if buying { ProgressView().tint(.white) }
                         }
                         .font(.body.weight(.semibold))
@@ -123,7 +130,10 @@ struct ProView: View {
                     }
                     .buttonStyle(PressableCapsule())
                     .disabled(buying)
-                    Text("\(chosen.price) per \(chosen.period). Renews automatically until you cancel in your Apple Account.")
+                    VStack(spacing: 2) {
+                        if chosen.freeWeek { Text("First 7 days free.") }
+                        Text("\(chosen.price) per \(chosen.period). Renews automatically until you cancel in your Apple Account.")
+                    }
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -160,18 +170,15 @@ struct ProView: View {
         .animation(.snappy, value: selected)
     }
 
-    private func buy(_ offer: Pro.Offer) {
+    private func buy(_ offer: Pro.Offer, reference: UUID?) {
+        if let reference { Task { _ = await Paywall.request("checkout", placement: placement, reference: reference) } }
         buying = true
         errorMessage = nil
         Task {
             defer { buying = false }
             guard let product = offer.product else { return await pro.didBuy(offer, transaction: nil) }
             do {
-                #if os(iOS)
-                let options = AppleAdsAttribution.shared.purchaseOptions
-                #else
-                let options: Set<Product.PurchaseOption> = []
-                #endif
+                let options = reference.map { Set([Product.PurchaseOption.appAccountToken($0)]) } ?? AppleAdsAttribution.shared.purchaseOptions
                 switch try await purchase(product, options: options) {
                 case .success(.verified(let transaction)): await pro.didBuy(offer, transaction: transaction)
                 case .success(.unverified): errorMessage = String(localized: "The App Store couldn't verify that purchase.")
@@ -221,6 +228,7 @@ struct ProView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color(.canvas))
+        .task { await pro.refresh() }
     }
 }
 
@@ -240,7 +248,7 @@ private struct PlanCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         Text(offer.title).font(.headline)
-                        if let badge = offer.badge {
+                        if let badge = offer.freeWeek ? String(localized: "7 days free") : offer.badge {
                             Text(badge)
                                 .font(.caption2.weight(.bold))
                                 .foregroundStyle(.white)

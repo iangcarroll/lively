@@ -310,4 +310,9 @@
     <string name="your_language">لغتك</string>
     <string name="your_soniox_balance_or_budget_is_used_up">نفد رصيدك أو ميزانيتك في Soniox.</string>
     <string name="youre_signed_in">أنت مسجّل الدخول</string>
+    <string name="weekly">أسبوعي</string>
+    <string name="week">أسبوع</string>
+    <string name="seven_days_free">7 أيام مجانًا</string>
+    <string name="first_week_free">أول 7 أيام مجانًا.</string>
+    <string name="start_free_trial">بدء التجربة المجانية</string>
 </resources>

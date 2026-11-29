@@ -58,7 +58,8 @@ class LivelyApp : Application() {
 
         /** Null when the build has no key broker. */
         val account: Account? = brokerURL?.let { Account(it, secrets, prefs, scope, isDemo = { DebugFlags.demo }, googleClientID = BuildConfig.GOOGLE_CLIENT_ID.ifBlank { null }) }
-        val pro = Pro(context, scope, account, isDemo = { DebugFlags.demo })
+        private val paywallID = secrets.read("paywall-id") ?: UUID.randomUUID().toString().also { secrets.write(it, "paywall-id") }
+        val pro = Pro(context, scope, account, brokerURL, paywallID, isDemo = { DebugFlags.demo })
 
         /**
          * A random ID for this install. It names no person or device, and the

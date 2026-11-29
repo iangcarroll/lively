@@ -27,6 +27,7 @@ object DebugFlags {
     var demo = false
     var demoAutoPlay = false
     var forceOnboarding = false
+    var paywall: String? = null
     var limit = false
     var audioFile: String? = null
     var dropout: Pair<Double, Double>? = null
@@ -41,6 +42,7 @@ object DebugFlags {
         forceOnboarding = extras.flag("LivelyOnboarding") ?: forceOnboarding
         limit = extras.flag("LivelyLimit") ?: limit
         if (!BuildConfig.DEBUG) return
+        paywall = extras.getString("LivelyPaywall") ?: paywall
         audioFile = extras.getString("LivelyAudioFile") ?: audioFile
         extras.getString("LivelyDropout")?.split(",")?.mapNotNull { it.trim().toDoubleOrNull() }?.let {
             if (it.size == 2) dropout = it[0] to it[1]

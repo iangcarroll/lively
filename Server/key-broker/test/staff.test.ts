@@ -4,6 +4,7 @@ import { SignJWT, exportJWK, exportPKCS8, generateKeyPair, jwtVerify, type JWTPa
 import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import staff, { type ConsoleEnv } from "../src/staff/console";
 import { StaffBids } from "../src/staff/bids";
+import { StaffExperiments } from "../src/staff/experiments";
 import { StaffReports } from "../src/staff/reports";
 import { hash } from "../src/broker";
 import { referenceHash } from "../src/staff/observations";
@@ -190,6 +191,18 @@ describe("staff access", () => {
     expect(res.status).toBe(429);
     expect(limit).toHaveBeenCalledWith({ key: support });
     expect(res.headers.get("Retry-After")).toBe("60");
+  });
+
+  it("requires paywall manager access and a same-origin form to publish an offering", async () => {
+    const policy = { ...bindings, STAFF_PAYWALL_MANAGER_IDS: support, EXPERIMENTS: new StaffExperiments(createExecutionContext(),env) };
+    const post = (id: string, originHeader: string, revision: string) => staff.fetch(staffRequest("/paywalls", id, {method:"POST",
+      headers:{Origin:originHeader,"Content-Type":"application/x-www-form-urlencoded"},
+      body:new URLSearchParams({id:"plans-v1",action:"start",revision})}),policy,context(id));
+    expect((await post(analyst,origin,"1")).status).toBe(403);
+    expect((await post(support,"https://other.example","1")).status).toBe(400);
+    expect((await post(support,origin,"1")).status).toBe(200);
+    expect((await post(support,origin,"1")).status).toBe(409);
+    expect((await policy.EXPERIMENTS.list())[0].state).toBe("running");
   });
 
   it("serves the overview over RPC when Cloudflare authenticates the analyst without reporting a sign-in method", async () => {

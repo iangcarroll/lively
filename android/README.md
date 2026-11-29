@@ -196,7 +196,12 @@ Before Pro works on Android:
 
 1. In Play Console, create the subscriptions `sh.ian.lively.pro.monthly` and
    `sh.ian.lively.pro.yearly`, each with one auto-renewing base plan.
-2. Give the key broker a service account, as its README describes.
+2. For the paywall experiment, add `sh.ian.lively.pro.weekly` and
+   `sh.ian.lively.pro.yearly_trial`, each with an auto-renewing base plan.
+   Add the acquisition offer `free-week` to the latter, with one free week
+   followed by the base price. The app passes the selected eligible offer token to Play.
+3. Configure the broker's Play service account and renewal notifications as
+   described in [Paywall experiments](../Server/key-broker/README.md#paywall-experiments).
 
 The launcher icon layers come from `Tools/icon/make_android_icon.swift`, which
 draws the same bubbles as the iOS icon.

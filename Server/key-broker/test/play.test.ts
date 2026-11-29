@@ -1,3 +1,4 @@
+import { exportJWK, importPKCS8, SignJWT } from "jose";
 import { createExecutionContext, env } from "cloudflare:test";
 import { StaffReports } from "../src/staff/reports";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
@@ -15,6 +16,7 @@ let publicKey: CryptoKey;
 let local: Env;
 
 /** Play's answer per purchase token; a number is an HTTP error status. */
+let orders: Map<string, object>;
 let purchases: Map<string, SubscriptionPurchaseV2 | number>;
 let oauthStatus: number;
 let fetchMock: Mock<typeof fetch>;
@@ -40,6 +42,7 @@ beforeAll(async () => {
 beforeEach(() => {
   resetPlayCaches();
   purchases = new Map();
+  orders = new Map();
   oauthStatus = 200;
   local = { ...env, GOOGLE_PLAY_SERVICE_ACCOUNT: serviceAccount };
   fetchMock = vi.fn<typeof fetch>(async (input, init) => {
@@ -49,6 +52,13 @@ beforeEach(() => {
       const assertion = new URLSearchParams(String(init?.body)).get("assertion") ?? "";
       if (!(await verifyJWT(assertion))) return new Response("bad assertion", { status: 400 });
       return Response.json({ access_token: "google-access-token", expires_in: 3599, token_type: "Bearer" });
+    }
+    if (url === "https://www.googleapis.com/oauth2/v3/certs") {
+      return Response.json({ keys: [{ ...await exportJWK(publicKey), kid: "push-test", alg: "RS256" }] });
+    }
+    if (url.includes("/orders/")) {
+      const order = orders.get(decodeURIComponent(url.split("/orders/")[1]));
+      return order ? Response.json(order) : new Response(null,{status:404});
     }
     if (url.startsWith(PLAY_API)) {
       if (new Headers(init?.headers).get("Authorization") !== "Bearer google-access-token") return new Response("", { status: 401 });
@@ -140,6 +150,41 @@ describe("Google Play subscriptions", () => {
     const testOrder = "GPA.3333-2222-1111-77777";
     await worker.fetch(keyRequest(token(purchase({ testPurchase: {}, latestOrderId: testOrder }))), local);
     expect(await reports.subscription(testOrder)).toBeNull();
+  });
+
+  it("processes authenticated renewal pushes while the app is closed and deduplicates verified trial and paid orders", async () => {
+    const now = Date.now(), start = now - 8*DAY, reference = crypto.randomUUID(), id = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO paywall_cohort(reference,experiment,install_hash,platform,variant,enrolled_ms,placement) VALUES (?,'plans-v1',?,'android','B',?,'settings')")
+      .bind(reference,await hash(id),start-100).run();
+    const productId = "sh.ian.lively.pro.yearly_trial";
+    const line = {productId, expiryTime:new Date(now+DAY).toISOString(), latestSuccessfulOrderId:"GPA.trial"};
+    const subscription = purchase({lineItems:[line],startTime:new Date(start).toISOString(),externalAccountIdentifiers:{obfuscatedExternalAccountId:reference}});
+    const purchaseToken = token(subscription);
+    const put = (orderId: string, trial: boolean) => orders.set(orderId,{orderId,purchaseToken,state:"PROCESSED",
+      createTime:new Date(trial?start:now).toISOString(),lineItems:[{productId,total:{currencyCode:"EUR",units:trial?"0":"39",nanos:trial?0:990000000},
+        subscriptionDetails:{offerPhaseDetails:trial?{freeTrialDetails:{}}:{baseDetails:{}}}}]});
+    put("GPA.trial",true);
+    const path = "https://lively.cautela.hk/v1/play/notifications", email = "push@example.test";
+    const key = await importPKCS8(JSON.parse(serviceAccount).private_key, "RS256");
+    async function push(sender: string) {
+      const jwt = await new SignJWT({email:sender,email_verified:true}).setProtectedHeader({alg:"RS256",kid:"push-test"})
+        .setIssuedAt().setExpirationTime("10m").setIssuer("https://accounts.google.com").setAudience(path).sign(key);
+      return worker.fetch(new Request(path,{method:"POST",headers:{Authorization:"Bearer "+jwt},body:JSON.stringify({message:{
+        data:btoa(JSON.stringify({packageName:env.PLAY_PACKAGE_NAME,subscriptionNotification:{purchaseToken}}))}})}),
+        {...local,PLAY_PUSH_EMAIL:email});
+    }
+    expect((await push("different@example.test")).status).toBe(401);
+    expect((await push(email)).status).toBe(204);
+    line.latestSuccessfulOrderId = "GPA.paid";
+    put("GPA.paid",false);
+    expect((await push(email)).status).toBe(204);
+    expect((await push(email)).status).toBe(204);
+    expect(await env.DB.prepare("SELECT sum(amount_milli) AS gross,sum(trial) AS trials,count(*) AS orders FROM paywall_orders WHERE reference=?")
+      .bind(reference).first()).toEqual({gross:39990,trials:1,orders:2});
+    subscription.testPurchase = {};
+    line.latestSuccessfulOrderId = "GPA.test"; put("GPA.test",false);
+    expect((await push(email)).status).toBe(204);
+    expect(await env.DB.prepare("SELECT count(*) FROM paywall_orders WHERE reference=?").bind(reference).first("count(*)")).toBe(2);
   });
 
   it("continues granting Pro for each configured Play product", async () => {

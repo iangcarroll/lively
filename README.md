@@ -357,9 +357,12 @@ StoreKit Configuration. The broker doesn't accept those local test
 transactions, so this exercises only the UI. Use a TestFlight build with a
 Sandbox account for the full flow.
 
-The Pro screen draws its own plans rather than StoreKit's subscription view:
-yearly first and selected, with what it saves against twelve months, and both
-plans and Subscribe in view without scrolling. When a free day runs out, the
+The Pro screen uses store-localized prices and a backend-selected pair of
+plans. The first plan starts selected. The initial experiment compares yearly
+plus monthly, a seven-day yearly trial plus monthly, and that trial plus weekly.
+The broker owns enrollment, verified outcomes, and keyword reporting.
+See [Paywall experiments](Server/key-broker/README.md#paywall-experiments).
+When a free day runs out, the
 same screen opens in place of an alert, and offers sign-in as the free way to
 another hour to anyone signed out. After a couple of conversations of four
 translated turns or more, the app asks once for an App Store review

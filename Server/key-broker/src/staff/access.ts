@@ -6,6 +6,7 @@ export interface StaffPolicy {
   STAFF_IDP_ID?: string;
   STAFF_SUPPORT_IDS?: string;
   STAFF_ANALYST_IDS?: string;
+  STAFF_PAYWALL_MANAGER_IDS?: string;
   STAFF_ADS_MANAGER_IDS?: string;
 }
 
@@ -42,8 +43,9 @@ export async function authorizeStaff(request: Request, policy: StaffPolicy, ctx:
 
   const operator = claims.sub;
   const access = { support: includes(policy.STAFF_SUPPORT_IDS, operator), analyst: includes(policy.STAFF_ANALYST_IDS, operator),
+    paywallManager: includes(policy.STAFF_PAYWALL_MANAGER_IDS, operator),
     adsManager: includes(policy.STAFF_ADS_MANAGER_IDS, operator) };
-  if (!access.support && !access.analyst && !access.adsManager) return null;
+  if (!access.support && !access.analyst && !access.adsManager && !access.paywallManager) return null;
 
   // Access application JWTs contain only part of the user's identity. Bind
   // the trusted runtime's IdP to the same verified subject.

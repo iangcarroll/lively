@@ -29,6 +29,7 @@
  * transaction for it.
  */
 
+import { recordLifecycle, recordPaywallApple } from "./paywall";
 import { observeApple } from "./staff/observations";
 import { recordAppleAdsPurchase } from "./apple-ads";
 import { X509Certificate } from "node:crypto";
@@ -53,6 +54,9 @@ export interface SignedTransaction {
   appAccountToken?: string;
   inAppOwnershipType?: string;
   price?: number;
+  currency?: string;
+  originalPurchaseDate?: number;
+  offerType?: number;
   purchaseDate?: number;
   /** All dates are ms since the epoch. */
   signedDate: number;
@@ -85,6 +89,7 @@ export async function verifySignedTransaction(jws: string, env: Env): Promise<Si
 
 interface NotificationPayload {
   notificationType?: string;
+  subtype?: string;
   signedDate?: number;
   data?: { bundleId?: string; environment?: string; signedTransactionInfo?: string };
 }
@@ -109,6 +114,7 @@ export async function appStoreNotification(request: Request, env: Env): Promise<
   // purchase date distinguish an actual payment from a future change.
   if (type === "SUBSCRIBED" || type === "DID_RENEW" || type === "OFFER_REDEEMED" || type === "DID_CHANGE_RENEWAL_PREF") {
     await recordAppleAdsPurchase(transaction, env);
+    await recordPaywallApple(env, transaction);
   } else if (type === "REFUND" || type === "REVOKE") {
     await env.DB.prepare(
       "INSERT INTO revoked_subscriptions (original_transaction_id, reason) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
@@ -121,6 +127,11 @@ export async function appStoreNotification(request: Request, env: Env): Promise<
       .run();
   }
   if (type && notification.signedDate) {
+    if (transaction.environment === "Production" && transaction.inAppOwnershipType === "PURCHASED" && transaction.appAccountToken) {
+      const kind = type === "REFUND" ? "refund" : type === "DID_FAIL_TO_RENEW" ? "billing" :
+        type === "EXPIRED" ? "expired" : type === "DID_CHANGE_RENEWAL_STATUS" && notification.subtype === "AUTO_RENEW_DISABLED" ? "canceled" : null;
+      if (kind) await recordLifecycle(env, transaction.appAccountToken, "apple", kind, notification.signedDate);
+    }
     await observeApple(env, transaction, type, notification.signedDate)
       .catch(() => console.error("App Store reporting write failed"));
   }

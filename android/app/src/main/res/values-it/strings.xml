@@ -310,4 +310,9 @@
     <string name="your_language">La tua lingua</string>
     <string name="your_soniox_balance_or_budget_is_used_up">Il tuo saldo o budget Soniox è esaurito.</string>
     <string name="youre_signed_in">Accesso effettuato</string>
+    <string name="weekly">Settimanale</string>
+    <string name="week">settimana</string>
+    <string name="seven_days_free">7 giorni gratis</string>
+    <string name="first_week_free">I primi 7 giorni sono gratis.</string>
+    <string name="start_free_trial">Inizia la prova gratuita</string>
 </resources>

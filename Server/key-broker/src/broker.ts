@@ -94,6 +94,7 @@ export interface Env {
   /** Tests only: trust this root (base64 DER) instead of Apple's. */
   APP_STORE_TEST_ROOT?: string;
   /** Google Play: the Android app's package name, and the JSON key of a service account that can read its purchases. */
+  PLAY_PUSH_EMAIL?: string;
   PLAY_PACKAGE_NAME: string;
   PLAY_PRODUCT_IDS: string;
   GOOGLE_PLAY_SERVICE_ACCOUNT?: string;

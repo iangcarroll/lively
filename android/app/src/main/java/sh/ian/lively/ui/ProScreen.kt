@@ -101,7 +101,7 @@ fun ProScreen(
                 Modifier.widthIn(max = 460.dp).padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Store(pro, if (offersSignIn) onSignIn else null)
+                Store(pro, if (limitReached) "limit" else "settings", if (offersSignIn) onSignIn else null)
                 Links()
             }
         }
@@ -206,8 +206,7 @@ private fun QuietButton(text: String, color: Color = MaterialTheme.colorScheme.o
 
 /** The plans, Subscribe and what's under it. [onSignIn] is set when signing in is offered instead. */
 @Composable
-private fun Store(pro: Pro, onSignIn: (() -> Unit)?) {
-    val activity = LocalActivity.current
+private fun Store(pro: Pro, placement: String, onSignIn: (() -> Unit)?) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (val store = pro.store) {
             Pro.StoreState.Loading -> CircularProgressIndicator(Modifier.padding(vertical = 24.dp))
@@ -219,24 +218,7 @@ private fun Store(pro: Pro, onSignIn: (() -> Unit)?) {
                 modifier = Modifier.padding(vertical = 16.dp),
             )
             is Pro.StoreState.Ready -> {
-                // Yearly first, as on the App Store.
-                val offers = store.offers.sortedByDescending { it.period == "year" }
-                var selected by rememberSaveable { mutableStateOf(offers.firstOrNull()?.productID) }
-                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (offer in offers) {
-                        PlanCard(offer, offer.productID == selected) { selected = offer.productID }
-                    }
-                }
-                PillButton(stringResource(R.string.subscribe), onClick = {
-                    val offer = offers.firstOrNull { it.productID == selected } ?: return@PillButton
-                    activity?.let { pro.buy(it, offer) }
-                })
-                Text(
-                    stringResource(R.string.play_subscription_terms),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+                StoreOffers(pro, store.offers, placement)
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -248,6 +230,55 @@ private fun Store(pro: Pro, onSignIn: (() -> Unit)?) {
         }
     }
 }
+
+@Composable
+private fun StoreOffers(pro: Pro, catalog: List<Pro.Offer>, placement: String) {
+    val activity = LocalActivity.current
+    val key = catalog.map { it.productID to it.freeWeek }
+    var offering by androidx.compose.runtime.remember(key, placement) {
+        mutableStateOf<Pair<List<Pro.Offer>, String?>?>(null)
+    }
+    LaunchedEffect(key, placement) { offering = pro.offering(catalog, placement) }
+    val (resolved, reference) = offering ?: run {
+        CircularProgressIndicator(Modifier.padding(vertical = 24.dp))
+        return
+    }
+    // Use fresh Play details and tokens even when the plan set is unchanged.
+    val offers = resolved.mapNotNull { offer -> catalog.find { it.productID == offer.productID }?.copy(badge = offer.badge) }
+    if (offers.isEmpty()) {
+        Text(stringResource(R.string.pro_unavailable))
+        return
+    }
+    var selected by rememberSaveable { mutableStateOf(offers.first().productID) }
+    val chosen = offers.find { it.productID == selected } ?: offers.first()
+    LaunchedEffect(reference, placement) { if (reference != null) pro.event("view", placement, reference) }
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (offer in offers) {
+            PlanCard(offer, offer.productID == chosen.productID) { selected = offer.productID }
+        }
+    }
+    PillButton(stringResource(if (chosen.freeWeek) R.string.start_free_trial else R.string.subscribe), onClick = {
+        activity?.let {
+            if (reference != null) pro.event("checkout", placement, reference)
+            pro.buy(it, chosen, reference)
+        }
+    })
+    val renewal = stringResource(R.string.price_per_period, chosen.price, periodName(chosen))
+    Text(
+        (if (chosen.freeWeek) stringResource(R.string.first_week_free) + " " else "") +
+            renewal + ". " + stringResource(R.string.play_subscription_terms),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun periodName(offer: Pro.Offer) = stringResource(when (offer.period) {
+    "week" -> R.string.week
+    "year" -> R.string.year
+    else -> R.string.month
+})
 
 @Composable
 private fun PlanCard(offer: Pro.Offer, selected: Boolean, onClick: () -> Unit) {
@@ -272,7 +303,7 @@ private fun PlanCard(offer: Pro.Offer, selected: Boolean, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(offer.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                offer.badge?.let {
+                (if (offer.freeWeek) stringResource(R.string.seven_days_free) else offer.badge)?.let {
                     Text(
                         it,
                         style = MaterialTheme.typography.labelSmall,
@@ -285,7 +316,7 @@ private fun PlanCard(offer: Pro.Offer, selected: Boolean, onClick: () -> Unit) {
                     )
                 }
             }
-            Text(stringResource(R.string.price_per_period, offer.price, if (offer.period == "year") stringResource(R.string.year) else stringResource(R.string.month)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.price_per_period, offer.price, periodName(offer)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

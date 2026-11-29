@@ -455,6 +455,23 @@ describe("Apple Ads keyword to paid Pro subscription", () => {
     expect(await env.DB.prepare("SELECT first_paid_at FROM apple_ads_subscriptions").first("first_paid_at")).toBe(Math.floor(paid.purchaseDate / 1000));
   });
 
+  it("joins signed annual trial and renewal deliveries to the original experiment and ad keyword", async () => {
+    const id = install(), reference = install(), now = Date.now();
+    await env.DB.prepare("INSERT INTO paywall_cohort(reference,experiment,install_hash,variant,platform,enrolled_ms,placement) VALUES (?,'plans-v1',?,'B','ios',?,'limit')")
+      .bind(reference, await hash("apple-ads-install:" + id.toLowerCase()),now-10*DAY).run();
+    const trial = purchase(reference, {price:0,offerType:1,productId:"hk.cautela.lively.pro.yearly_trial",purchaseDate:now-8*DAY});
+    const paid = {...trial, transactionId:"renewed", purchaseDate:now-DAY, originalPurchaseDate:trial.purchaseDate, price:39990, currency:"USD"};
+    await notify("DID_RENEW",paid);
+    await notify("SUBSCRIBED",trial);
+    await notify("DID_RENEW",paid);
+    await notify("SUBSCRIBED",{...trial, transactionId:"sandbox", environment:"Sandbox"});
+    expect(await env.DB.prepare("SELECT count(*) AS orders,sum(amount_milli) AS gross,sum(trial) AS trials FROM paywall_orders").first())
+      .toEqual({orders:2,gross:39990,trials:1});
+    soniox.mockResolvedValueOnce(Response.json(record));
+    await lookup(id);
+    expect((await report()).results[0].paid_subscriptions).toBe(1);
+  });
+
   it("excludes sandbox, free, family, legacy, revoked and unverified purchases", async () => {
     const id = install();
     soniox.mockImplementation(async () => Response.json(record));

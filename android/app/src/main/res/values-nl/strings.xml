@@ -310,4 +310,9 @@
     <string name="your_language">Jouw taal</string>
     <string name="your_soniox_balance_or_budget_is_used_up">Je Soniox-balans of budget is opgebruikt.</string>
     <string name="youre_signed_in">Je bent aangemeld</string>
+    <string name="weekly">Wekelijks</string>
+    <string name="week">week</string>
+    <string name="seven_days_free">7 dagen gratis</string>
+    <string name="first_week_free">De eerste 7 dagen zijn gratis.</string>
+    <string name="start_free_trial">Gratis proefperiode starten</string>
 </resources>

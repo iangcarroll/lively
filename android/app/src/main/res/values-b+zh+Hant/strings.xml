@@ -310,4 +310,9 @@
     <string name="your_language">您的語言</string>
     <string name="your_soniox_balance_or_budget_is_used_up">您的 Soniox 餘額或預算已耗盡。</string>
     <string name="youre_signed_in">您已登入</string>
+    <string name="weekly">按週訂閱</string>
+    <string name="week">週</string>
+    <string name="seven_days_free">免費 7 天</string>
+    <string name="first_week_free">前 7 天免費。</string>
+    <string name="start_free_trial">開始免費試用</string>
 </resources>

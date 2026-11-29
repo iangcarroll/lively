@@ -1,5 +1,8 @@
+export { StaffExperiments } from "./staff/experiments";
 export { StaffBids } from "./staff/bids";
 export { StaffReports } from "./staff/reports";
+import { playNotification } from "./play";
+import { paywall } from "./paywall";
 import { DAY_MS, recordAppUsage } from "./app-usage";
 import { attributeAppleAds } from "./apple-ads";
 import { resolveAppleAdsKeywords } from "./apple-ads-reporting";
@@ -16,7 +19,7 @@ const PUBLIC_PAGES = new Set(["/", "/privacy", "/support", "/terms", "/delete-ac
 
 const privacy = page(
   "Privacy Policy",
-  `<p><strong>Last updated November 21, 2026</strong></p>
+  `<p><strong>Last updated November 28, 2026</strong></p>
   <p>Cautela Limited, a Hong Kong company, operates Lively. This policy explains how we handle your information when you use Lively and the choices you have. You can translate without creating an account.</p>
   <h2>Your conversations</h2>
   <p>With on-device translation, supported speech and text stay on your device. When you choose online translation, our speech and translation providers receive the audio or text needed to translate your conversation. This includes text you select from a photo. The photo itself stays on your device.</p>
@@ -27,6 +30,7 @@ const privacy = page(
   <h2>Usage and advertising</h2>
   <p>We use information about your installation, network address and usage to apply daily limits and prevent abuse. We keep usage counts for a limited time.</p>
   <p>To understand how often people use Lively, we count app opens, moves to the background and time spent in the foreground. We send daily totals, the app platform and a random installation identifier to our own backend. We retain daily totals by installation for 30 days and show staff aggregate counts. These reports contain no account or conversation data.</p>
+  <p>We use a random installation identifier to show consistent Pro offers. We record which offer you see, where you open it, whether you start checkout, and store-confirmed trials and payments. We compare these results by offer and, when available, by the Apple Ads keyword that led to the download.</p>
   <p>If you find Lively through an App Store ad, Apple may tell us which campaign and keyword led to your download. We use that information to measure how often those downloads lead to a paid Pro subscription. Lively does not show ads, sell personal information or track you across other companies’ apps and websites.</p>
   <h2>Service providers</h2>
   <p>Our service providers include Soniox and DeepSeek for speech and translation, and Cloudflare for hosting. If you choose Mistral, its privacy policy and your account settings apply to the audio and text you send.</p>
@@ -70,8 +74,8 @@ const terms = page(
   `<p><strong>Effective November 16, 2026</strong></p>
   <p>Lively is provided by Cautela Limited, a Hong Kong company. Your use of Lively is governed by <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Apple's Licensed Application End User License Agreement</a>, together with these terms.</p>
   <h2>Lively Pro</h2>
-  <p>Lively Pro is an auto-renewing subscription that raises your daily translation allowance. Payment is charged to your Apple ID when you confirm the purchase. The subscription renews automatically at the same price for the same period unless you turn off auto-renewal at least 24 hours before the current period ends. You can manage or cancel it in the Settings app → your name → Subscriptions. Cancelling takes effect at the end of the current period. Apple handles refunds.</p>
-  <p>On Android, Lively Pro is sold through Google Play under <a href="https://play.google.com/about/play-terms/">Google Play's Terms of Service</a>. Payment is charged to your Google account, and the subscription renews automatically until you cancel it in the Play Store app → Payments &amp; subscriptions. Cancelling takes effect at the end of the current period. Google handles refunds.</p>
+  <p>Lively Pro is an auto-renewing subscription that raises your daily translation allowance. If you start a free trial, your first payment is due when the trial ends unless you cancel in time. For plans without a trial, payment is charged to your Apple ID when you confirm the purchase. The subscription renews automatically at the same price for the same period unless you turn off auto-renewal at least 24 hours before the current period ends. You can manage or cancel it in the Settings app → your name → Subscriptions. Cancelling takes effect at the end of the current period. Apple handles refunds.</p>
+  <p>On Android, Lively Pro is sold through Google Play under <a href="https://play.google.com/about/play-terms/">Google Play's Terms of Service</a>. After any free trial, payment is charged to your Google account and the subscription renews automatically until you cancel it in the Play Store app → Payments &amp; subscriptions. Cancelling takes effect at the end of the current period. Google handles refunds.</p>
   <p>Pro use is subject to a fair-use daily limit, shown in the app, to keep the service available for everyone.</p>
   <h2>Translations</h2>
   <p>Lively's transcriptions and translations are produced automatically and can be wrong or incomplete. Don't rely on them where a mistake could cause harm, such as medical, legal, or safety-critical situations.</p>
@@ -84,6 +88,8 @@ const terms = page(
 const ROUTES: Record<string, { method: string; handle: (request: Request, env: Env, now: number) => Promise<Response> }> = {
   "/v1/soniox/key": { method: "POST", handle: issueSonioxKey },
   "/v1/soniox/tts-key": { method: "POST", handle: issueSonioxSpeechKey },
+  "/v1/play/notifications": { method: "POST", handle: playNotification },
+  "/v1/paywall": { method: "POST", handle: paywall },
   "/v1/app-usage": { method: "POST", handle: recordAppUsage },
   "/v1/translate": { method: "POST", handle: translate },
   "/v1/auth/email/start": { method: "POST", handle: startEmailSignIn },

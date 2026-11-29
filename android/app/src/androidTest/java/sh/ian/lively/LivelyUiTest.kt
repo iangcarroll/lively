@@ -49,6 +49,7 @@ class LivelyUiTest {
 
     @Before fun reset() {
         context.getSharedPreferences("lively", Context.MODE_PRIVATE).edit().clear().commit()
+        DebugFlags.paywall = null
         DebugFlags.demo = false
         DebugFlags.demoAutoPlay = false
         DebugFlags.forceOnboarding = false
@@ -250,6 +251,17 @@ class LivelyUiTest {
         compose.onNodeWithTag("plan-year").assertIsSelected()
         compose.onNodeWithTag("plan-month").assertIsNotSelected()
         compose.onNodeWithText(context.getString(R.string.restore_purchases)).assertIsDisplayed()
+    }
+
+    @Test fun annualTrialChangesToPaidWeeklyCheckout() {
+        DebugFlags.paywall = "C"
+        launch("LivelyDemo", "LivelyLimit")
+        waitForText(context.getString(R.string.start_free_trial))
+        compose.onNodeWithTag("plan-year").assertIsSelected()
+        compose.onNodeWithTag("plan-week").performClick().assertIsSelected()
+        compose.onNodeWithText(context.getString(R.string.start_free_trial)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.subscribe)).performClick()
+        waitForText(context.getString(R.string.you_have_lively_pro))
     }
 
     @Test fun freeLimitOpensLivelyPro() {
