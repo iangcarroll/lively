@@ -24,19 +24,21 @@ data class Paywall(val experiment: String? = null, val plans: List<String> = lis
         const val PREFIX = "sh.ian.lively.pro."
         val CATALOG = listOf("yearly", "monthly", "yearly_trial", "weekly")
         val CONTROL = Paywall()
+        private val json = Json { ignoreUnknownKeys = true }
         private val client by lazy { ResilientSocket.sharedClient.newBuilder().callTimeout(3, TimeUnit.SECONDS).build() }
 
-        suspend fun request(broker: String, id: String, placement: String, action: String, reference: String? = null, eligible: Boolean = false): Paywall? = withContext(Dispatchers.IO) {
+        suspend fun request(broker: String, id: String, placement: String, action: String, reference: String? = null, eligible: Boolean = false, currency: String? = null): Paywall? = withContext(Dispatchers.IO) {
             val request = Request.Builder().url(broker.trimEnd('/') + "/v1/paywall")
                 .header("Lively-Paywall-ID", id).header("Lively-Platform", "android")
                 .header("Lively-Placement", placement).header("Lively-Paywall-Action", action)
                 .header("Lively-Trial-Eligible", if (eligible) "1" else "0")
+                .apply { currency?.let { header("Lively-Store-Currency", it) } }
                 .apply { reference?.let { header("Lively-Paywall-Reference", it) } }
                 .post(ByteArray(0).toRequestBody()).build()
             try {
                 client.newCall(request).execute().use { response ->
                     if (response.isSuccessful && action == "assign") {
-                        Json.decodeFromString<Paywall>(response.body.string())
+                        json.decodeFromString<Paywall>(response.body.string())
                     } else null
                 }
             } catch (_: IOException) {

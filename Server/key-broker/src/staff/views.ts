@@ -1,5 +1,5 @@
 import { planTitles } from "../offerings";
-import { paidLeader, type PaywallRow } from "./paywalls";
+import { paidLeader, revenueLeader, type PaywallRow } from "./paywalls";
 import type { Account, Observation, Overview, Usage } from "./reports";
 
 export type Section = "overview" | "users" | "subscriptions" | "bids" | "paywalls";
@@ -92,6 +92,12 @@ function paywallResults(id: string, rows: PaywallRow[], followUp: PaywallRow[]) 
         <td>${r.paid} / ${r.mature}</td><td>${r.mature ? (100*r.paid/r.mature).toFixed(1) + "%" : "—"}</td>
         <td>${Object.entries(r.gross).map(([ccy, amt]) => escape(ccy) + " " + number(amt)).join("<br>") || "—"}</td><td>${Object.entries(r.gross).map(([ccy, amt]) => escape(ccy) + " " + (amt / r.mature).toFixed(2)).join("<br>") || "—"}</td></tr>`).join("")}</tbody></table></div>`;
   };
+  const keywordLeaders = Array.from(groups).flatMap(([name, group]) => {
+    const currency = name.match(/ · ([A-Z]{3})$/)?.[1];
+    if (!currency || !name.startsWith("Apple Ads · ")) return [];
+    return [`<tr><th>${escape(name.slice(12,-6))}</th><td>${escape(currency)}</td><td>${number(group.reduce((n,r) => n + r.mature, 0))}</td>
+      <td>${paidLeader(group) ?? "—"}</td><td>${revenueLeader(group,currency) ?? "—"}</td></tr>`];
+  });
   const retention = (group: PaywallRow[]) => group.length ? `<div class="scroll"><table><thead><tr><th>Variant</th><th>Mature installs</th><th>Paid</th><th>Paid twice</th><th>Auto-renew off</th><th>Billing issue</th><th>Refund</th><th>Expired</th><th>60-day gross / install</th></tr></thead><tbody>${group.map(r =>
     `<tr><th>${r.variant}</th><td>${r.mature}</td><td>${r.paid}</td><td>${r.repeatPayers}</td><td>${r.canceled}</td><td>${r.billing}</td><td>${r.refund}</td><td>${r.expired}</td><td>${Object.entries(r.gross).map(([ccy,amt]) =>
       escape(ccy) + " " + (amt/r.mature).toFixed(2)).join("<br>") || "—"}</td></tr>`).join("")}</tbody></table></div>`
@@ -102,6 +108,7 @@ function paywallResults(id: string, rows: PaywallRow[], followUp: PaywallRow[]) 
       `${table(groups.get("All installs") ?? [])}
       <details><summary>60-day follow-up</summary>${retention(followUp.filter(r => r.segment==="All installs"))}</details>
       <small>Each install counts once. Paid rate uses the first 14 days of cohorts enrolled at least 14 days ago. Gross includes verified charges before fees and refunds, in the original currency.</small>
+      ${keywordLeaders.length ? `<h3>Leaders by Apple Ads keyword</h3><div class="scroll"><table><thead><tr><th>Keyword</th><th>Store currency</th><th>Mature installs</th><th>Paid leader</th><th>Highest observed gross / install</th></tr></thead><tbody>${keywordLeaders.join("")}</tbody></table></div>` : ""}
       ${Array.from(groups, ([name, group]) => name === "All installs" ? "" : `<details><summary>${escape(name)}</summary>${table(group)}<h3>60-day follow-up</h3>${retention(followUp.filter(r => r.segment===name))}</details>`).join("")}
       <small>Keyword comparisons use Apple Ads attribution. A lead requires separation of all three variants’ 99% intervals at this snapshot. Keyword results are exploratory.</small>`}</section>`;
 }

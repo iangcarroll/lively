@@ -11,7 +11,7 @@ struct Paywall: Decodable {
     static let catalog = ["yearly", "monthly", "yearly_trial", "weekly"]
     static let prefix = "hk.cautela.lively.pro."
 
-    static func request(_ action: String, placement: String, reference: UUID? = nil, eligible: Bool = false) async -> Data? {
+    static func request(_ action: String, placement: String, reference: UUID? = nil, eligible: Bool = false, currency: String? = nil) async -> Data? {
         guard let broker = SonioxKeyProvider.brokerURL, let id = AppleAdsAttribution.shared.paywallID else { return nil }
         var request = URLRequest(url: broker.appending(path: "v1/paywall"))
         request.httpMethod = "POST"
@@ -23,6 +23,7 @@ struct Paywall: Decodable {
         request.setValue("macos", forHTTPHeaderField: "Lively-Platform")
         #endif
         request.setValue(placement, forHTTPHeaderField: "Lively-Placement")
+        request.setValue(currency, forHTTPHeaderField: "Lively-Store-Currency")
         request.setValue(eligible ? "1" : "0", forHTTPHeaderField: "Lively-Trial-Eligible")
         request.setValue(reference?.uuidString, forHTTPHeaderField: "Lively-Paywall-Reference")
         request.setValue(action, forHTTPHeaderField: "Lively-Paywall-Action")

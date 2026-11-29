@@ -53,6 +53,7 @@ class Pro(
         val details: ProductDetails?,
         val offerToken: String?,
         val freeWeek: Boolean = false,
+        val currency: String? = null,
     )
 
     sealed interface StoreState {
@@ -86,6 +87,7 @@ class Pro(
         .enableAutoServiceReconnection()
         .build()
 
+    private var ownershipKnown = false
     private var connecting = false
     /** Gives up on a store that never answers; see [start]. */
     private var loadingTimeout: Job? = null
@@ -137,7 +139,8 @@ class Pro(
         val owned = client.queryPurchasesAsync(
             QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
         )
-        if (owned.billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+        ownershipKnown = owned.billingResult.responseCode == BillingClient.BillingResponseCode.OK
+        if (ownershipKnown) {
             apply(owned.purchasesList)
         }
         if (isDemo()) return
@@ -237,7 +240,7 @@ class Pro(
             }
             Offer(product.productId, title, phase.formattedPrice, period,
                 if (product.productId == Paywall.PREFIX + "yearly" && monthly != null) savingBadge(phase.priceAmountMicros, monthly) else null,
-                product, offer.offerToken, offer.offerId == "free-week")
+                product, offer.offerToken, offer.offerId == "free-week", phase.priceCurrencyCode)
         }
     }
 
@@ -250,8 +253,8 @@ class Pro(
             }
             return preview.resolve(catalog).first to null
         }
-        val remote = if (broker != null && !isPro && catalog.size == PRODUCT_IDS.size) {
-            Paywall.request(broker, paywallID, placement, "assign", eligible = catalog.any { it.freeWeek })
+        val remote = if (broker != null && ownershipKnown && !isPro && catalog.size == PRODUCT_IDS.size) {
+            Paywall.request(broker, paywallID, placement, "assign", eligible = catalog.any { it.freeWeek }, currency = catalog.first().currency)
         } else null
         val (offers, enrolled) = (remote ?: Paywall.CONTROL).resolve(catalog)
         return offers to remote?.reference?.takeIf { enrolled }

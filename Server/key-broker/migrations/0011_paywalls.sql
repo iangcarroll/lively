@@ -25,6 +25,7 @@ CREATE TABLE paywall_cohort (
   platform TEXT NOT NULL,
   variant TEXT NOT NULL CHECK (variant IN ('A','B','C')),
   enrolled_ms INTEGER NOT NULL,
+  storefront_currency TEXT,
   placement TEXT NOT NULL,
   viewed INTEGER NOT NULL DEFAULT 0,
   checkout INTEGER NOT NULL DEFAULT 0,

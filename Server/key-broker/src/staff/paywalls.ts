@@ -33,10 +33,11 @@ const segments = `SELECT c.*, json_extract(e.offerings, '$.' || c.variant) AS pl
 // trial time to convert and gives a weekly subscriber time to renew.
 export async function paywallReport(db: D1Database, now: number, days: 14 | 60 = 14): Promise<PaywallRow[]> {
   const horizon = days * DAY_MS;
-  const scopes = `scopes AS (SELECT 'All installs' AS segment,* FROM installs
-    UNION ALL SELECT platform,* FROM installs
-    UNION ALL SELECT 'Placement · ' || placement,* FROM installs
-    UNION ALL SELECT keyword,* FROM installs WHERE platform='ios')`;
+  const scopes = `scopes AS (SELECT bucket.value AS segment, i.*
+    FROM installs i, json_each(json_array('All installs', platform, 'Placement · ' || placement,
+      CASE WHEN platform='ios' THEN keyword END, 'Currency · ' || storefront_currency,
+      CASE WHEN platform='ios' AND keyword LIKE 'Apple Ads · %' THEN keyword || ' · ' || storefront_currency END)) bucket
+    WHERE bucket.value IS NOT NULL)`;
   const [counts, gross] = await db.batch<Record<string, unknown>>([
     db.prepare(`WITH base AS (${segments}), installs AS (
       SELECT b.*, coalesce(max(o.trial),0) AS trial, coalesce(max(o.amount_milli>0),0) AS paid, count(CASE WHEN o.amount_milli>0 THEN 1 END) AS charges
@@ -76,4 +77,15 @@ export function paidLeader(rows: PaywallRow[]): Variant | null {
     return { variant, low: center - margin, high: center + margin };
   }).sort((a,b) => b.low - a.low);
   return intervals[0].low > Math.max(intervals[1].high, intervals[2].high) ? intervals[0].variant : null;
+}
+
+
+// Compare gross per assigned install in a single enrollment currency. Every
+// mature nonpayer is in the denominator. Currency changes and ties suppress
+// the ranking; the observed revenue leader is a descriptive point estimate.
+export function revenueLeader(rows: PaywallRow[], currency: string): Variant | null {
+  if (rows.length !== 3 || rows.some(r => !r.mature || Object.keys(r.gross).some(ccy => ccy !== currency))) return null;
+  const ranked = rows.map(r => ({ variant: r.variant, value: (r.gross[currency] ?? 0) / r.mature }))
+    .sort((a,b) => b.value-a.value);
+  return ranked[0].value > ranked[1].value ? ranked[0].variant : null;
 }

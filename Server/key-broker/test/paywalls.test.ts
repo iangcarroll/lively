@@ -4,7 +4,7 @@ import { paywall, recordLifecycle, recordOrder } from "../src/paywall";
 import { offerings } from "../src/offerings";
 import { attributionHash } from "../src/apple-ads";
 import { StaffExperiments } from "../src/staff/experiments";
-import { paidLeader, paywallReport, type PaywallRow } from "../src/staff/paywalls";
+import { paidLeader, revenueLeader, paywallReport, type PaywallRow } from "../src/staff/paywalls";
 
 const DAY = 86_400_000;
 const start = Date.now() - 20 * DAY;
@@ -12,7 +12,7 @@ const service = new StaffExperiments(createExecutionContext(), env);
 function call(id: string, action = "assign", reference = "", placement = "settings", platform = "ios", now = start) {
   return paywall(new Request("https://broker.test/v1/paywall", { method: "POST", headers: {
     "Lively-Paywall-ID": id, "Lively-Paywall-Action": action, "Lively-Paywall-Reference": reference,
-    "Lively-Trial-Eligible":"1", "Lively-Placement": placement, "Lively-Platform": platform,
+    "Lively-Store-Currency":"USD", "Lively-Trial-Eligible":"1", "Lively-Placement": placement, "Lively-Platform": platform,
   } }), env, now);
 }
 async function assign(id: string, placement = "settings", platform = "ios", now = start) {
@@ -99,6 +99,16 @@ describe("paywall delivery", () => {
     expect((await paywallReport(env.DB,start+60*DAY,60))[0]).toMatchObject({mature:1,paid:1,repeatPayers:1,billing:1,gross:{USD:42.98}});
     expect(rows.some(row=>row.segment.startsWith("Apple Ads · "))).toBe(true);
     expect(paidLeader(rows.filter(r=>r.segment==="All installs"))).toBeNull();
+  });
+
+  it("compares revenue per install within currency, including nonpayers, without promoting a tie or mixed currency", () => {
+    const rows = [{variant:"A",mature:100,gross:{USD:100}},{variant:"B",mature:20,gross:{USD:60}},
+      {variant:"C",mature:10,gross:{}}] as PaywallRow[];
+    expect(revenueLeader(rows,"USD")).toBe("B");
+    rows[0].gross.USD = 300;
+    expect(revenueLeader(rows,"USD")).toBeNull();
+    rows[2].gross.EUR = 50;
+    expect(revenueLeader(rows,"USD")).toBeNull();
   });
 
   it("labels only a separated paid leader and withholds it for sparse, immature or tied arms", () => {

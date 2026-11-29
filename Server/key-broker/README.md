@@ -262,7 +262,10 @@ Keyword segments use the Apple Ads keyword and match type, including attribution
 arriving later. Apple does not expose the organic search query. The descriptive
 paid leader uses nonoverlapping 99% Wilson intervals across all three variants.
 Use one planned decision date and consider the revenue tradeoff before rollout.
-Per-keyword comparisons are exploratory. The 60-day follow-up counts distinct
+The keyword summary also shows the highest observed 14-day gross per mature install
+within each store currency, counting nonpayers in the denominator. It withholds
+a revenue ranking for missing arms, ties or mixed receipt currencies. This is a
+point estimate. Per-keyword comparisons are exploratory. The 60-day follow-up counts distinct
 installs with repeat charges, renewal turned off, billing issues, refunds and
 expiration. These are events observed during follow-up, including customers
 who later recovered. Gross per mature install includes all verified charges

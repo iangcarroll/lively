@@ -37,14 +37,15 @@ export async function paywall(request: Request, env: Env, now: number): Promise<
   const install = await attributionHash(id);
   // The client asks only after the store catalog and subscription state are ready.
   if (action === "assign") {
+    const currency = request.headers.get("Lively-Store-Currency") ?? "";
     const eligible = request.headers.get("Lively-Trial-Eligible") === "1" ? 1 : 0;
     // Batch makes rule selection, enrollment and the returned decision atomic,
     // including two first opens racing a staff pause or winner rollout.
     const [, result] = await env.DB.batch<Decision>([
-      env.DB.prepare(`INSERT INTO paywall_cohort(reference,experiment,install_hash,platform,variant,enrolled_ms,placement)
-        SELECT ?4,id,?1,?2,CASE WHEN ?5 % (a+b+c) < a THEN 'A' WHEN ?5 % (a+b+c) < a+b THEN 'B' ELSE 'C' END,?6,?3
+      env.DB.prepare(`INSERT INTO paywall_cohort(reference,experiment,install_hash,platform,variant,enrolled_ms,placement,storefront_currency)
+        SELECT ?4,id,?1,?2,CASE WHEN ?5 % (a+b+c) < a THEN 'A' WHEN ?5 % (a+b+c) < a+b THEN 'B' ELSE 'C' END,?6,?3,?8
         FROM (${decision("?7")}) WHERE state='running' AND reference IS NULL ON CONFLICT DO NOTHING`)
-        .bind(install, platform, placement, crypto.randomUUID(), crypto.getRandomValues(new Uint32Array(1))[0], now, eligible),
+        .bind(install, platform, placement, crypto.randomUUID(), crypto.getRandomValues(new Uint32Array(1))[0], now, eligible, /^[A-Z]{3}$/.test(currency) ? currency : null),
       env.DB.prepare(decision("?4")).bind(install, platform, placement, eligible),
     ]);
     const row = result.results[0];

@@ -106,7 +106,8 @@ final class Pro {
             }
             if catalog.count == Self.productIDs.count, !isPro,
                case .verified(let app) = try? await AppTransaction.shared, app.environment == .production,
-               let data = await Paywall.request("assign", placement: placement, eligible: catalog.contains(where: \.freeWeek)),
+               let data = await Paywall.request("assign", placement: placement, eligible: catalog.contains(where: \.freeWeek),
+                                                    currency: catalog.first?.product?.priceFormatStyle.currencyCode),
                let remote = try? JSONDecoder().decode(Paywall.self, from: data) { assignment = remote }
         }
         let (offers, enrolled) = assignment.resolve(catalog)
