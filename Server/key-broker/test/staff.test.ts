@@ -251,6 +251,34 @@ describe("staff reports through the console", () => {
     expect(await (await get("/overview", analyst)).text()).not.toContain("@example.com");
   });
 
+  it("reports distinct new bid keywords before their names arrive and preserves their cohorts afterward", async () => {
+    const campaignId = Number(env.APPLE_ADS_CAMPAIGN_IDS.split(",")[0]);
+    const adGroupId = 8732, first = 991271, second = 991272;
+    const installs = [first, first, second, null];
+    for (const keywordId of installs) {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ attribution: true, campaignId, adGroupId, keywordId }));
+      const id = crypto.randomUUID();
+      const response = await broker.fetch(new Request("https://lively.cautela.hk/v1/apple-ads/attribution", {
+        method: "POST", headers: { "Lively-Attribution-ID": id }, body: btoa(id),
+      }), env);
+      expect(await response.json()).toEqual({ attributed: true });
+    }
+    const before = await reports.overview();
+    expect(before.ads).toEqual(expect.arrayContaining([
+      { keyword: `Keyword ${first}`, installs: 2, paid: 0 },
+      { keyword: `Keyword ${second}`, installs: 1, paid: 0 },
+      { keyword: "Unreported keyword", installs: 1, paid: 0 },
+    ]));
+    const name = "translation " + crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO apple_ads_keywords VALUES (?, ?, ?, ?, 'EXACT')")
+      .bind(campaignId, adGroupId, first, name).run();
+    const html = await (await get("/overview", analyst)).text();
+    expect(html).toContain(name);
+    expect(html).not.toContain(`Keyword ${first}`);
+    expect(html).toContain(`Keyword ${second}`);
+    expect((await reports.overview()).ads).toContainEqual({ keyword: name, installs: 2, paid: 0 });
+  });
+
   it("turns offline lifecycle uploads into distinct UTC cohorts and completed sessions on the analyst overview", async () => {
     const today = Math.floor(Date.now() / 86_400_000);
     const ios = crypto.randomUUID();

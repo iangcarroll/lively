@@ -533,14 +533,14 @@ as the reviewer address.
 
 After the D1 migration and the attribution-enabled iOS release, run this from
 `Server/key-broker` to see which bid keywords acquired paying Pro subscriptions.
-The report is private to D1 operators. It resolves all 20 bid keywords in the five
-US launch campaigns by name. A row appears after the first attributed install. Adjust the UTC cohort dates to the flight you want to read.
+The detailed report is private to D1 operators. A row appears after the first
+attributed install for any keyword ID in a configured campaign. Adjust the UTC cohort dates to the flight you want to read.
 
 ```sh
 npx wrangler d1 execute lively-key-broker --remote --command "
   SELECT campaign_id, ad_group_id, keyword_id,
          CASE WHEN keyword_id IS NULL THEN '(keyword not provided)'
-              ELSE coalesce(keyword, '(unmapped keyword ID)') END AS bid_keyword,
+              ELSE coalesce(keyword, 'Keyword ' || keyword_id) END AS bid_keyword,
          match_type, sum(installs) AS attributed_installs,
          sum(paid_subscriptions) AS paid_subscriptions
   FROM apple_ads_keyword_conversions
@@ -554,9 +554,10 @@ Only installs that opened the updated app and returned a matching campaign appea
 Use `claim_type = 'Click'` and `conversion_type = 'Download'` to limit the
 report to tap-through new downloads. Search Match can omit the keyword.
 For broad match, the keyword is the bid term. Apple does not provide the
-customer's search phrase. For a new bid term, add its IDs, name and match
-type from Apple Ads → All Keywords → Actions → Download Keywords to
-`apple_ads_keywords` in a migration. Add new Lively campaign IDs to
+customer's search phrase. The staff overview displays a new keyword by ID as soon
+as an attributed install arrives. If Apple omits the ID, the report groups it
+under “Unreported keyword.” Adding the name and match type to
+`apple_ads_keywords` also labels earlier cohorts for that ID. Add new Lively campaign IDs to
 `APPLE_ADS_CAMPAIGN_IDS` before enabling delivery.
 
 Each original Apple subscription counts once, after the first verified

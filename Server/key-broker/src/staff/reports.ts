@@ -56,10 +56,11 @@ export class StaffReports extends WorkerEntrypoint<Env> {
       db.prepare("SELECT store, count(*) AS count FROM subscription_observations GROUP BY store"),
       db.prepare(`SELECT date(created_at, 'unixepoch') AS day, count(*) AS count FROM users
         WHERE created_at BETWEEN ? AND ? GROUP BY day`).bind(start / 1000, Math.floor(now / 1000)),
-      db.prepare(`SELECT coalesce(keyword, 'Unreported keyword') AS keyword, sum(installs) AS installs,
+      db.prepare(`SELECT coalesce(keyword, 'Keyword ' || keyword_id, 'Unreported keyword') AS keyword, sum(installs) AS installs,
         sum(paid_subscriptions) AS paid FROM apple_ads_keyword_conversions
         WHERE install_cohort_utc >= ? AND install_cohort_utc <= ?
-        GROUP BY coalesce(keyword, 'Unreported keyword') ORDER BY installs DESC, keyword LIMIT 5`)
+        GROUP BY apple_ads_keyword_conversions.keyword, CASE WHEN keyword IS NULL THEN keyword_id END
+        ORDER BY installs DESC, keyword LIMIT 5`)
         .bind(isoDay(start), isoDay(now)),
       db.prepare(`SELECT count(DISTINCT CASE WHEN day = ?1 THEN install_hash END) AS dau,
         count(DISTINCT CASE WHEN day >= ?1 - 6 THEN install_hash END) AS wau,
