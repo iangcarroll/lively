@@ -1,6 +1,6 @@
 # Lively iOS acquisition plan
 
-**Updated November 23, 2026 (Pacific).** All five US Apple Ads Search Results campaigns are **running**. All eight ad groups are enabled. The **US$1,000 total cap** includes the initial language-pair test. The five campaigns share a stop time of **December 6 at 8:00 a.m. Pacific**. [Apple Ads dashboard](https://app-ads.apple.com/cm/app/25739240/report)
+**Updated November 28, 2026 (Pacific).** All five US Apple Ads Search Results campaigns are **running**. All eight ad groups are enabled. The **US$1,000 total cap** includes the initial language-pair test. The five campaigns share a stop time of **December 6 at 8:00 a.m. Pacific**. [Apple Ads dashboard](https://app-ads.apple.com/cm/app/25739240/report)
 
 ## November 23–December 6 priorities
 
@@ -10,7 +10,7 @@ Prioritize English-speaking US travelers who need to ask a real question and und
 | --- | --- | --- |
 | Completed November 22 Pacific | Recorded the US search baseline and assigned **Japanese** to **Japanese for your trip** and **Chinese** to **English and Chinese conversations**. | Review impressions, first-time downloads and conversion after 7 and 14 full UTC days. Search totals include Apple Ads, so read each page alongside its paid ad group and check the trend again after the December 6 cutoff. [Apple’s keyword setup](https://developer.apple.com/help/app-store-connect/create-custom-product-pages/configure-multiple-product-page-versions) · [Apple’s acquisition reporting](https://developer.apple.com/videos/play/wwdc2026/8010/) |
 | Days 1–7 | Produce one English demo. Show two people at a station sharing an iPhone, then show the translated answer facing the person who needs it. Use it in the Seats.aero placement proposal and the searchable Kyoto guide. Give each its own link to the Japanese page. | Record which placements go live, visits and first-time downloads per link. Use the channel thresholds below before making another destination demo. |
-| Running November 23–24 | At 4:26 p.m. Pacific on November 23 we raised the exact **voice translator** bid from US$1.00 to **US$2.76 max per tap**. Exact **live translator** remains at US$1.00 for comparison. Both had 0 impressions, 0 taps, 0 installs and US$0 spend at the start. | A one-time task is scheduled to restore the US$1.00 bid on November 24 at 4:26 p.m. Pacific (November 25 at 00:26 UTC). Compare impressions, taps, installs and spend for both terms, allowing for Apple’s reporting lag. Category’s average daily budget is US$12 within the US$1,000 total authorization. [Live keyword report](https://app-ads.apple.com/cm/app/25739240/report/campaign/2145166596/adgroup/2153003317) |
+| November 28–December 6 | Raised five bids and added four exact terms for offline, travel, Japanese and Mandarin translation. See the [November 28 bid test](#november-28-bid-test). | Review spend, impressions, taps and tap-through new downloads after 48 hours. Check first-paid Pro subscriptions separately as the cohorts mature. |
 | Days 7–14 | Review the Japanese and Chinese pages, the two placements and the existing screenshot test. Prepare a subtitle or first-screenshot change only if there is a specific problem to address. | If people reach a page but rarely download, test how clearly the first screenshot shows the conversation. If few people reach it, work on distribution first. Review paid subscriptions again when the 35-day cohorts mature. |
 
 ## Launch and spend
@@ -23,8 +23,8 @@ Prioritize English-speaking US travelers who need to ask a real question and und
 
 | Area | Verified status |
 | --- | --- |
-| Targeting | The five campaigns have 17 exact keywords and three broad keywords. Discovery excludes all 17 exact keywords at campaign level. [Campaign settings and keyword list](https://github.com/iangcarroll/lively/tree/main/AppStore/apple-ads) |
-| Attribution | The broker and database migration are deployed, production App Store notifications point to the broker, and the private report resolves all 20 bid keywords by name. The updated privacy policy and App Store privacy label are published. [Attribution PR](https://github.com/iangcarroll/lively/pull/19) · [Privacy policy](https://lively.cautela.hk/privacy) |
+| Targeting | The five campaigns have 21 exact keywords and three broad keywords. Discovery excludes the original 17 exact keywords at campaign level. [Campaign settings and keyword list](https://github.com/iangcarroll/lively/tree/main/AppStore/apple-ads) |
+| Attribution | The broker and database migration are deployed, production App Store notifications point to the broker, and the launch reporting catalogue covers the original 20 bid keywords. The four November 28 additions are recorded in migration 0009. The updated privacy policy and App Store privacy label are published. [Attribution PR](https://github.com/iangcarroll/lively/pull/19) · [Privacy policy](https://lively.cautela.hk/privacy) |
 | iOS release | The US App Store carries **0.1.2 (202611200104)** with AdServices attribution. It requires iOS 26.0 or later. [Release PR](https://github.com/iangcarroll/lively/pull/20) · [US App Store](https://apps.apple.com/us/app/lively-live-translator/id6835590432) |
 | US product pages | Apple approved all four custom pages and the **Live transcript vs. offline voices** product page optimization test. The four custom ads are enabled in the groups shown below. [Product pages in App Store Connect](https://appstoreconnect.apple.com/apps/6835590432/distribution/productpages) |
 | Localization | The public iOS interface, onboarding and 0.1.2 store listing are in English. Japanese and Traditional Chinese listing copy and screenshots are prepared for a later storefront launch. [Storefront PR](https://github.com/iangcarroll/lively/pull/18) · [Localized assets](https://github.com/iangcarroll/lively/tree/main/AppStore/localizations) |
@@ -44,6 +44,24 @@ Discovery’s **Broad** group received the impression on the bid keyword **speec
 The November 22 evening eligibility check found all five campaigns, eight ad groups and 20 bid keywords running. Delivery still totaled one impression. There were no CPA caps or audience restrictions beyond the US storefront and compatible devices. The exact negatives were confined to Discovery. Apple’s US keyword tool rated 14 of 20 terms at 1/5 for popularity, including five of the six language-pair terms. Both **voice translator** and **live translator** scored 3/5. Apple suggested a US$2.76 starting bid when creating an ad group in either Category or Language pair. Our corresponding bids are US$1.00 and US$1.10. Apple gave no keyword-specific bid recommendation or reason for a lost auction. Allow 24–48 hours for new campaigns to gather data. [Campaign dashboard](https://app-ads.apple.com/cm/app/25739240/report) · [Apple’s delivery guidance](https://ads.apple.com/app-store/help/reporting/0007-tips-for-solving-performance-issues)
 
 **November 23, around 4:20 p.m. Pacific**, roughly 46 hours after launch. All five campaigns were running. Cumulative delivery reached **9 impressions, 1 tap, US$0.67 spent and 0 installs**. Discovery’s Search Match group generated all eight additional impressions and the first tap. Apple had no search-term row for that group. Discovery Broad still had one impression and zero taps. The four exact-match campaigns had zero impressions. The production staff report showed zero ad-attributed installs and zero subsequent first-paid Pro subscriptions. This check includes the partial November 24 UTC reporting day. [Discovery report](https://app-ads.apple.com/cm/app/25739240/report/campaign/2145166598) · [Lively staff overview](https://admin-lively.cautela.hk/overview)
+
+### November 28 bid test
+
+At the November 28 Pacific check, Apple’s last-seven-days report (UTC) showed **57 impressions, three taps, one tap-through install and US$1.77 spend**. Discovery Search Match had 53 impressions and all three taps. Broad had four impressions. Brand, Category, Language pair and Competitor each had zero impressions. Apple grouped the converting search under “Low volume terms.” The staff overview showed zero attributed installs in its 14-day window. The keyword and subsequent payment for Apple’s install are unknown. [Discovery report](https://app-ads.apple.com/cm/app/25739240/report/campaign/2145166598) · [Staff overview](https://admin-lively.cautela.hk/overview)
+
+| Campaign and group | Target | Previous max per tap | Live max per tap |
+| --- | --- | ---: | ---: |
+| Discovery · Search Match | Automatic matching | $0.70 | $1.75 |
+| Category · Conversation | Exact `voice translator` / `live translator` | $2.76 / $1.00 | $6.00 each |
+| Category · Conversation | Exact `conversation translator` | $1.00 | $4.00 |
+| Category · Offline | Exact `offline voice translator` | $0.85 | $4.00 |
+| Category · Offline | Exact `offline translator` / `travel translator` | New | $2.75 / $2.25 |
+| Language pair · Japanese | Exact `japanese translator` | New | $2.75 |
+| Language pair · Chinese | Exact `mandarin translator` | New | $2.50 |
+
+Apple’s US keyword picker rated each new exact term 2/5 for search popularity. Selected alternatives including `japanese to english`, `chinese to english` and `offline translation` scored 1/5. The bids above are test ceilings we chose. Apple suggested $14 per tap for the generic `translator` and $24 for `live translation`. Its US Maximize Conversions setup displayed an empty target CPA field for Lively. [Category keywords](https://app-ads.apple.com/cm/app/25739240/report/campaign/2145166596?tab=1) · [Language pair keywords](https://app-ads.apple.com/cm/app/25739240/report/campaign/2145166599?tab=1)
+
+Compare delivery from the change forward. Review any tested term after $12 spend with zero tap-through new downloads, and pause at the existing $40 threshold after allowing for reporting lag. Keep Discovery eligible for the four new queries while testing whether the exact terms can win impressions. If an exact term starts delivering, add its exact negative in Discovery to separate traffic. Use the keyword-level conversion view to distinguish broad and exact `travel translator`; the staff overview groups both by name. The existing $55 combined average daily budget, $1,000 total cap and December 6 stop apply.
 
 ## App Store search and creative
 
