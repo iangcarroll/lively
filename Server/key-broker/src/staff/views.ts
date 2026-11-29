@@ -1,9 +1,9 @@
 import type { Account, Observation, Overview, Usage } from "./reports";
 
-export type Section = "overview" | "users" | "subscriptions";
-export interface Access { analyst: boolean; support: boolean }
+export type Section = "overview" | "users" | "subscriptions" | "bids";
+export interface Access { analyst: boolean; support: boolean; adsManager: boolean }
 
-function escape(value: string | number) {
+export function escape(value: string | number) {
   return String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 }
 
@@ -12,10 +12,10 @@ const date = (ms: number, year = true) => new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC", month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}),
 }).format(ms);
 const storeName = (store: Observation["store"]) => store === "apple" ? "App Store" : "Google Play";
-const labels: Record<Section, string> = { overview: "Overview", users: "Users", subscriptions: "Subscriptions" };
+const labels: Record<Section, string> = { overview: "Overview", users: "Users", subscriptions: "Subscriptions", bids: "Apple Ads" };
 
-function page(section: Section, access: Access, content: string) {
-  const links = (Object.keys(labels) as Section[]).filter(k => k === "overview" ? access.analyst : access.support)
+export function page(section: Section, access: Access, content: string) {
+  const links = (Object.keys(labels) as Section[]).filter(k => k === "bids" ? access.adsManager : k === "overview" ? access.analyst : access.support)
     .map(k => `<a href="/${k}"${section === k ? ' aria-current="page"' : ""}>${labels[k]}</a>`).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${labels[section]} · Lively staff</title><link rel="stylesheet" href="/console.css"></head>

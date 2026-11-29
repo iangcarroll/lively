@@ -1,10 +1,13 @@
 import { authorizeStaff, type StaffPolicy } from "./access";
 import type { StaffReports } from "./reports";
 import { accountPage, overviewPage, subscriptionsPage, type Section } from "./views";
+import type { StaffBids } from "./bids";
+import { bidEditPage, bidListPage, bidUnavailable } from "./bid-views";
 import { styles } from "./styles";
 
 const ORIGIN = "https://admin-lively.cautela.hk";
 export interface ConsoleEnv extends StaffPolicy {
+  BIDS: Pick<StaffBids, "list" | "get" | "update">;
   STAFF_READ_LIMIT: RateLimit;
   REPORTS: Pick<StaffReports, "overview" | "account" | "recentSubscriptions" | "subscription">;
 }
@@ -24,7 +27,7 @@ function response(body: string, status: number, type = "text/plain") {
 
 // Keep customer searches out of URLs, referrers and audit logs. Accept only a
 // same-origin browser form with a bounded body, including chunked uploads.
-async function readQuery(request: Request) {
+async function readForm(request: Request) {
   if (request.headers.get("Origin") !== ORIGIN ||
       request.headers.get("Content-Type")?.split(";")[0].trim() !== "application/x-www-form-urlencoded") return null;
   const reader = request.body?.getReader();
@@ -38,8 +41,7 @@ async function readQuery(request: Request) {
     if (size > 2048) { await reader.cancel(); return null; }
     text += decoder.decode(value, { stream: true });
   }
-  const query = new URLSearchParams(text + decoder.decode()).get("q")?.trim();
-  return query && query.length <= 254 ? query : null;
+  return new URLSearchParams(text + decoder.decode());
 }
 
 export default {
@@ -48,8 +50,9 @@ export default {
     if (url.origin !== ORIGIN) return response("Not found", 404);
     let operator: string | undefined;
     let action = "authorize";
+    let auditBid: Record<string, unknown> | undefined;
     function audit(outcome: string) {
-      console.info({ event: "lively_staff_access", operator: operator ?? null, action, outcome });
+      console.info({ event: "lively_staff_access", operator: operator ?? null, action, outcome, ...auditBid });
     }
     function denied() {
       audit("denied");
@@ -60,19 +63,52 @@ export default {
       if (!staff) return denied();
       operator = staff.operator;
       const access = staff.access;
-      if (url.search) return response("Use the search form.", 400);
+      const edit = /^\/bids\/([1-9]\d*)\/([1-9]\d*)\/(default|[1-9]\d*)$/.exec(url.pathname);
+      const home: Section = access.analyst ? "overview" : access.support ? "users" : "bids";
+      const paths: Record<string, Section> = { "/": home, "/overview": "overview", "/users": "users",
+        "/subscriptions": "subscriptions", "/bids": "bids" };
+      const section = edit ? "bids" : Object.hasOwn(paths, url.pathname) ? paths[url.pathname] : undefined;
+      if (url.search && !(url.pathname === "/bids" && /^\?campaign=[1-9]\d*$/.test(url.search))) return response("Use the search form.", 400);
       if (url.pathname === "/console.css" && request.method === "GET") return response(styles, 200, "text/css");
-      const paths: Record<string, Section> = { "/": access.analyst ? "overview" : "users",
-        "/overview": "overview", "/users": "users", "/subscriptions": "subscriptions" };
-      if (!Object.hasOwn(paths, url.pathname)) return response("Not found", 404);
-      const section = paths[url.pathname];
+      if (!section) return response("Not found", 404);
       action = section;
-      if (section === "overview" ? !access.analyst : !access.support) return denied();
+      if (section === "bids" ? !access.adsManager : section === "overview" ? !access.analyst : !access.support) return denied();
       if (!(await env.STAFF_READ_LIMIT.limit({ key: operator })).success) {
         audit("rate_limited");
         const res = response("Too many staff requests. Try again in a minute.", 429);
         res.headers.set("Retry-After", "60");
         return res;
+      }
+      if (section === "bids") {
+        try {
+          if (!edit && request.method === "GET") {
+            const selected = url.searchParams.get("campaign");
+            const book = await env.BIDS.list(selected === null ? null : Number(selected));
+            audit("viewed");
+            return response(bidListPage(access, book), 200, "text/html");
+          }
+          if (!edit || !["GET", "POST"].includes(request.method)) return response("Method not allowed", 405);
+          const key = { campaignId: Number(edit[1]), groupId: Number(edit[2]), keywordId: edit[3] === "default" ? null : Number(edit[3]) };
+          auditBid = key;
+          if (request.method === "GET") {
+            const target = await env.BIDS.get(key);
+            audit(target ? "viewed" : "missing");
+            return response(target ? bidEditPage(access, target) : bidUnavailable(access, true), target ? 200 : 404, "text/html");
+          }
+          action = "bid_update";
+          const form = await readForm(request);
+          if (!form || form.getAll("version").length !== 1 || form.getAll("amount").length !== 1) {
+            audit("invalid"); return response("Submit a bid from the console.", 400);
+          }
+          const result = await env.BIDS.update(key, form.get("version")!, form.get("amount")!.trim());
+          if (!result) { audit("missing"); return response(bidUnavailable(access, true), 404, "text/html"); }
+          if (result.state === "saved") auditBid = { ...key, amount: result.target.amount, currency: "USD" };
+          audit(result.state);
+          const status = { saved: 200, invalid: 400, stale: 409, busy: 409, unconfirmed: 502, rejected: 422 }[result.state];
+          return response(bidEditPage(access, result.target, result.state), status, "text/html");
+        } catch {
+          audit("unavailable"); return response(bidUnavailable(access), 503, "text/html");
+        }
       }
       let html: string;
       let outcome = "viewed";
@@ -82,8 +118,8 @@ export default {
         else html = subscriptionsPage(access, await env.REPORTS.recentSubscriptions());
       } else if (request.method === "POST" && section !== "overview") {
         action += "_lookup";
-        const query = await readQuery(request);
-        if (!query) { audit("invalid"); return response("Submit a valid lookup from the console.", 400); }
+        const query = (await readForm(request))?.get("q")?.trim();
+        if (!query || query.length > 254) { audit("invalid"); return response("Submit a valid lookup from the console.", 400); }
         if (section === "users") {
           const account = await env.REPORTS.account(query);
           outcome = account ? "found" : "no_match";

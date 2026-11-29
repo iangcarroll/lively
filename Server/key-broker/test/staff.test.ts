@@ -3,6 +3,7 @@ import { createExecutionContext, env } from "cloudflare:test";
 import { SignJWT, exportJWK, exportPKCS8, generateKeyPair, jwtVerify, type JWTPayload, type JWK } from "jose";
 import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import staff, { type ConsoleEnv } from "../src/staff/console";
+import { StaffBids } from "../src/staff/bids";
 import { StaffReports } from "../src/staff/reports";
 import { hash } from "../src/broker";
 import { referenceHash } from "../src/staff/observations";
@@ -16,6 +17,7 @@ const idp = crypto.randomUUID();
 const issuer = "https://test-lively.cloudflareaccess.com";
 const reports = new StaffReports(createExecutionContext(), env);
 const bindings: ConsoleEnv = {
+  BIDS: new StaffBids(createExecutionContext(), env),
   STAFF_READ_LIMIT: { limit: async () => ({ success: true }) }, REPORTS: reports, STAFF_ACCESS_ISSUER: issuer,
   STAFF_ACCESS_AUD: audience, STAFF_IDP_ID: idp, STAFF_SUPPORT_IDS: support, STAFF_ANALYST_IDS: analyst,
 };
@@ -72,7 +74,7 @@ describe("staff access", () => {
       for (const ctx of [createExecutionContext(), context(support, "another-app"), context(crypto.randomUUID()), context(support, audience, "")]) {
         expect((await staff.fetch(req, bindings, ctx)).status).toBe(403);
       }
-      expect((await staff.fetch(req, { REPORTS: reports, STAFF_READ_LIMIT: bindings.STAFF_READ_LIMIT }, context(support))).status).toBe(403);
+      expect((await staff.fetch(req, { REPORTS: reports, BIDS: bindings.BIDS, STAFF_READ_LIMIT: bindings.STAFF_READ_LIMIT }, context(support))).status).toBe(403);
       expect((await staff.fetch(new Request("https://alternate.workers.dev" + path), bindings, context(support))).status).toBe(404);
       if (path !== "/") expect((await broker.fetch(new Request("https://lively.cautela.hk" + path), env)).status).toBe(404);
     }
@@ -142,6 +144,42 @@ describe("staff access", () => {
       expect(await (await get("/", support)).text()).toContain("<h1>Users</h1>");
       expect(await (await get("/", analyst)).text()).not.toContain('href="/users"');
     } finally { spy.mockRestore(); }
+  });
+
+  it("restricts both bid reads and same-origin bid edits to explicit Ads managers", async () => {
+    const manager = crypto.randomUUID();
+    assertions.set(manager, await sign(manager));
+    const target = { campaignId: 113, groupId: 217, keywordId: 812, name: 'live <translator>', groupName: 'Conversation',
+      campaignName: 'Category', amount: '2.00', inherited: false, version: crypto.randomUUID(), kind: 'Exact match' };
+    const bids = { get: vi.fn(async () => target), list: vi.fn(async () => ({ campaigns: [{id:113,name:'Category'}],
+      campaign: {id:113,name:'Category'}, groups: [{name:'Conversation',targets:[target]}] })),
+      update: vi.fn(async (_key, _version, amount: string) => ({ state: 'saved' as const, target: { ...target, amount } })) };
+    const policy = { ...bindings, BIDS: bids, STAFF_ADS_MANAGER_IDS: manager };
+    const path = '/bids/113/217/812';
+    const read = (path: string, id: string) => staff.fetch(staffRequest(path,id),policy,context(id));
+    const write = (id: string, originHeader: string, body: string) => staff.fetch(staffRequest(path,id,{ method: 'POST',
+      headers:{Origin:originHeader,'Content-Type':'application/x-www-form-urlencoded'},body }),policy,context(id));
+    const form = new URLSearchParams({version:target.version,amount:'3.25'}).toString();
+    for (const id of [support, analyst]) {
+      expect((await read('/bids',id)).status).toBe(403);
+      expect((await read(path,id)).status).toBe(403);
+      expect((await write(id,origin,form)).status).toBe(403);
+      expect(await (await read('/',id)).text()).not.toContain('href="/bids"');
+    }
+    expect(bids.get).not.toHaveBeenCalled();
+    expect(bids.list).not.toHaveBeenCalled();
+    expect(await (await read('/',manager)).text()).toContain('live &lt;translator&gt;');
+    expect((await read('/users',manager)).status).toBe(403);
+    const detail = await (await read(path,manager)).text();
+    expect(detail).toContain(target.version);
+    for (const [host,body] of [['https://other.example',form],[origin,form+'&amount=100'],[origin,form+'x'.repeat(2048)]]) {
+      expect((await write(manager,host,body)).status).toBe(400);
+    }
+    expect(bids.update).not.toHaveBeenCalled();
+    const saved=await write(manager,origin,form);
+    expect(await saved.text()).toContain('Saved in Apple Ads. The max per tap is now $3.25.');
+    expect(bids.update).toHaveBeenCalledExactlyOnceWith({campaignId:113,groupId:217,keywordId:812},target.version,'3.25');
+    expect((await broker.fetch(new Request('https://lively.cautela.hk'+path,{method:'POST',body:form}),env)).status).toBe(404);
   });
 
   it("throttles authorized staff reads before reaching the service binding", async () => {
