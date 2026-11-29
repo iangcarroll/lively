@@ -62,7 +62,20 @@ jobs:
         run: node scripts/prepare-review-credentials.mjs "$RUNNER_TEMP/lively-review-secrets.json"
       # Migrations first, so the new code never runs against an old schema.
       - run: npx wrangler d1 migrations apply lively-key-broker --remote
-      - run: npx wrangler deploy
+      - name: Deploy broker
+        env:
+          APPLE_ADS_REPORTING: ${{ github.ref == 'refs/heads/main' && secrets.APPLE_ADS_REPORTING || '' }}
+        run: |
+          if [[ -z "$APPLE_ADS_REPORTING" ]]; then
+            npx wrangler deploy
+          else
+            secret_file=$(mktemp --suffix=.json)
+            trap 'rm -f "$secret_file"' EXIT
+            jq -cn '{APPLE_ADS_REPORTING: env.APPLE_ADS_REPORTING}' > "$secret_file"
+            unset APPLE_ADS_REPORTING
+            npx wrangler deploy --secrets-file "$secret_file"
+            npx wrangler secret list --format json | jq -e 'any(.[]; .name == "APPLE_ADS_REPORTING")'
+          fi
       - name: Configure reviewer credentials
         run: |
           if [ -f "$RUNNER_TEMP/lively-review-secrets.json" ]; then

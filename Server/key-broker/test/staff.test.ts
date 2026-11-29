@@ -1,6 +1,6 @@
 import { exports as workers } from "cloudflare:workers";
 import { createExecutionContext, env } from "cloudflare:test";
-import { SignJWT, exportJWK, generateKeyPair, type JWTPayload, type JWK } from "jose";
+import { SignJWT, exportJWK, exportPKCS8, generateKeyPair, jwtVerify, type JWTPayload, type JWK } from "jose";
 import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import staff, { type ConsoleEnv } from "../src/staff/console";
 import { StaffReports } from "../src/staff/reports";
@@ -249,6 +249,71 @@ describe("staff reports through the console", () => {
     expect(overview).toMatchObject({ accounts: timestamps.length, grants: 2, stores: [{ store: "play", count: 1 }] });
     expect(overview.days.map(d => d.count)).toEqual([1, ...Array(12).fill(0), 2]);
     expect(await (await get("/overview", analyst)).text()).not.toContain("@example.com");
+  });
+
+  it("reports distinct new bid keywords before their names arrive and preserves their cohorts afterward", async () => {
+    const campaignId = Number(env.APPLE_ADS_CAMPAIGN_IDS.split(",")[0]);
+    const adGroupId = 8732, first = 991271, second = 991272;
+    const installs = [first, first, second, null];
+    for (const keywordId of installs) {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ attribution: true, campaignId, adGroupId, keywordId }));
+      const id = crypto.randomUUID();
+      const response = await broker.fetch(new Request("https://lively.cautela.hk/v1/apple-ads/attribution", {
+        method: "POST", headers: { "Lively-Attribution-ID": id }, body: btoa(id),
+      }), env);
+      expect(await response.json()).toEqual({ attributed: true });
+    }
+    const before = await reports.overview();
+    expect(before.ads).toEqual(expect.arrayContaining([
+      { keyword: `Keyword ${first}`, installs: 2, paid: 0 },
+      { keyword: `Keyword ${second}`, installs: 1, paid: 0 },
+      { keyword: "Unreported keyword", installs: 1, paid: 0 },
+    ]));
+    const name = "translation " + crypto.randomUUID();
+    const keys = await generateKeyPair("ES256", { extractable: true });
+    const client = { clientId: "report-client", teamId: "report-team", keyId: "report-key",
+      adAccountId: "321", privateKey: await exportPKCS8(keys.privateKey) };
+    const configured = { ...env, APPLE_ADS_REPORTING: JSON.stringify(client) };
+    let queriedIDs: number[][] = [];
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const sync = () => broker.scheduled({} as ScheduledController, configured);
+    await expect(sync()).rejects.toThrow("503");
+    expect((await reports.overview()).ads).toEqual(before.ads);
+    const originalFetch = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url, init) => {
+      // Construct the actual Workers Request so its supported redirect modes are exercised.
+      expect(new Request(url, init).redirect).toBe("manual");
+      if (String(url) === "https://appleid.apple.com/auth/oauth2/token") {
+        const form = new URLSearchParams(String(init?.body));
+        const signature = await jwtVerify(form.get("client_secret")!, keys.publicKey, {
+          issuer: client.teamId, subject: client.clientId, audience: "https://appleid.apple.com",
+        });
+        expect(signature.protectedHeader.kid).toBe(client.keyId);
+        expect(form.get("scope")).toBe("searchadsorg");
+        return Response.json({ access_token: "reader-token" });
+      }
+      if (String(url) !== "https://api.ads.apple.com/v1/keywords/query") return originalFetch(url, init);
+      expect(new Headers(init?.headers).get("X-AP-Context")).toBe("adAccountId=321");
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer reader-token");
+      const { filters } = JSON.parse(String(init?.body));
+      queriedIDs.push(filters[0].value);
+      // Return a real term only among deleted keywords. A wrong ad group must never relabel the other ID.
+      return Response.json({ result: filters[1].value ? [
+        { id: first, campaignId, adGroupId, text: name, matchType: "EXACT" },
+        { id: second, campaignId, adGroupId: adGroupId + 1, text: "wrong group", matchType: "BROAD" },
+      ] : [] });
+    });
+    await sync();
+    expect(queriedIDs).toEqual([[first, second], [first, second]]);
+    const html = await (await get("/overview", analyst)).text();
+    expect(html).toContain(name);
+    expect(html).not.toContain(`Keyword ${first}`);
+    expect(html).toContain(`Keyword ${second}`);
+    expect((await reports.overview()).ads).toContainEqual({ keyword: name, installs: 2, paid: 0 });
+    queriedIDs = [];
+    await sync();
+    expect(queriedIDs).toEqual([[second], [second]]);
   });
 
   it("turns offline lifecycle uploads into distinct UTC cohorts and completed sessions on the analyst overview", async () => {

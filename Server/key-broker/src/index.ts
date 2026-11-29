@@ -1,6 +1,7 @@
 export { StaffReports } from "./staff/reports";
 import { DAY_MS, recordAppUsage } from "./app-usage";
 import { attributeAppleAds } from "./apple-ads";
+import { resolveAppleAdsKeywords } from "./apple-ads-reporting";
 import { appStoreNotification } from "./appstore";
 import { deleteAccount, deleteExpiredAuth, logout, me, startEmailSignIn, verifyEmailSignIn } from "./auth";
 import { error, issueSonioxKey, issueSonioxSpeechKey, json, nowSeconds, type Env } from "./broker";
@@ -136,6 +137,7 @@ export default {
     await env.DB.prepare(`DELETE FROM subscription_observations
       WHERE observed_ms < ?1 AND (period_end_ms IS NULL OR period_end_ms < ?1)`)
       .bind(now - 90 * 86_400_000).run();
+    await resolveAppleAdsKeywords(env);
   },
 } satisfies ExportedHandler<Env>;
 
