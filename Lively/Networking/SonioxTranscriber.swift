@@ -111,6 +111,7 @@ final class SonioxTranscriber: SpeechEngine, SocketDialect {
     }
 
     func prewarm() {
+        if case .broker = config.credential, !Pro.shared.isPro { return }
         rejectedTemporaryKeys = 0
         connectingRegions.removeAll()
         if case .broker(let provider) = config.credential { provider.startRefreshing() }
@@ -261,6 +262,7 @@ final class SonioxTranscriber: SpeechEngine, SocketDialect {
 
         if let code = json["error_code"] as? Int {
             let text = json["error_message"] as? String ?? String(localized: "Soniox error \(code)")
+            if json["error_type"] as? String == "temp_api_key_session_expired" { return .retry(text) }
             switch code {
             case 401, 403: return keyRejected()
             case 402: return .fail(String(localized: "Your Soniox balance or budget is used up."))

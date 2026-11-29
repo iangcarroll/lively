@@ -13,6 +13,7 @@
 "The translation service didn't answer." = "لم ترد خدمة الترجمة.";
 "Today's free text translations are used up." = "استُنفدت ترجمات النصوص المجانية لهذا اليوم.";
 "Today's free translation time is used up." = "انتهى وقت الترجمة المجاني لهذا اليوم.";
+"Today's read-aloud time is used up." = "انتهى وقت القراءة بصوت عالٍ لهذا اليوم.";
 "Today's text translations are used up." = "استُنفدت ترجمات النصوص لهذا اليوم.";
 "Today's translation time is used up." = "استُنفد وقت الترجمة لهذا اليوم.";
 "Too many codes. Try again later." = "عدد كبير من الرموز. حاول مرة أخرى لاحقًا.";

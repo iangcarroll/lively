@@ -77,7 +77,7 @@
     <string name="delete_account_subscription_notice">Dadurch werden Ihre E-Mail und Ihr Konto von den Lively-Servern gelöscht und können nicht rückgängig gemacht werden. Es hebt kein Lively Pro-Abo auf.</string>
     <string name="delete_your_lively_account">Ihr Lively-Konto wirklich löschen?</string>
     <string name="detected_when_they_speak">Wird beim Sprechen erkannt</string>
-    <string name="double_the_hour_you_get_without_an_account">Mit Anmeldung verdoppelt sich die kostenlose Stunde pro Tag.</string>
+
     <string name="edit">Bearbeiten</string>
     <string name="edit_or_delete">Bearbeiten oder löschen</string>
     <string name="email">E-Mail</string>
@@ -98,9 +98,8 @@
     <string name="finishing_transcript">Transkription wird abgeschlossen</string>
     <string name="first_language">Erste Sprache</string>
     <string name="fix_what_was_heard">Gehörtes korrigieren</string>
-    <string name="free_limit_signed_in">Kostenlose Übersetzung ist morgen wieder verfügbar. Lively Pro bietet Ihnen 10 Stunden pro Tag.</string>
-    <string name="free_limit_signed_out">Kostenlose Übersetzung ist morgen wieder verfügbar. Melden Sie sich an für eine weitere Stunde heute oder erhalten Sie 10 Stunden pro Tag mit Pro.</string>
-    <string name="free_plan_allowance">Kostenlos bietet Ihnen eine Stunde pro Tag oder zwei, wenn Sie angemeldet sind.</string>
+
+
     <string name="free_text_limit">Die kostenlosen Textübersetzungen für heute sind ausgeschöpft.</string>
     <string name="get_10_hours_a_day">Erhalten Sie 10 Stunden pro Tag</string>
     <string name="get_started">Loslegen</string>
@@ -160,7 +159,7 @@
     <string name="on_all_your_devices">Auf allen Ihren Geräten</string>
     <string name="onboarding_automatic_languages_body">Wählen Sie die Sprache, die Sie lesen und hören. Lively erkennt die andere Sprache, wenn jemand spricht. Die automatische Erkennung nutzt das Internet.</string>
     <string name="onboarding_pair_languages_body">Lively hört auf beide Sprachen und übersetzt jede in die andere. Sie können diese jederzeit ändern.</string>
-    <string name="onboarding_sign_in_body">Die Anmeldung ist freiwillig und dauert nur wenige Sekunden. Damit verdoppelt sich Ihre kostenlose Übersetzungszeit auf zwei Stunden pro Tag.</string>
+
     <string name="onboarding_table_body">Sprechen Sie einfach los. Lively erkennt, wer spricht. Auf jeder Bildschirmhälfte erscheint das Gespräch in der jeweiligen Sprache.</string>
     <string name="onboarding_welcome_body">Unterhalten Sie sich mit jedem Gegenüber. Lively übersetzt das Gespräch in beide Richtungen und unterstützt %1$d Sprachen.</string>
     <string name="open_in_maps">In Maps öffnen</string>
@@ -214,7 +213,7 @@
     <string name="settings_pair_only_footer">Lively hört dieses Sprachpaar und übersetzt in beide Richtungen. Die automatische Erkennung der anderen Sprache erfordert Soniox als Engine.</string>
     <string name="share">Teilen</string>
     <string name="show_key">Schlüssel anzeigen</string>
-    <string name="sign_in_for_another_free_hour">Melden Sie sich an, um eine weitere kostenlose Stunde zu erhalten</string>
+
     <string name="sign_in_to_lively">Bei Lively anmelden</string>
     <string name="sign_out">Abmelden</string>
     <string name="sign_out_allowance_notice">Sie kehren zum täglichen Übersetzungslimit dieses Geräts zurück.</string>
@@ -273,7 +272,6 @@
     <string name="transcription_error">Transkriptionsfehler</string>
     <string name="translate">Übersetzen</string>
     <string name="translate_a_photo">Ein Foto übersetzen</string>
-    <string name="translate_for_hours_every_day">Stündlich übersetzen, jeden Tag.</string>
     <string name="translated_to_value">Übersetzt nach %1$s</string>
     <string name="translation_did_not_finish_tap_to_retry">Die Übersetzung wurde nicht abgeschlossen. Tippen Sie, um es erneut zu versuchen.</string>
     <string name="translation_failed">Übersetzung fehlgeschlagen</string>
@@ -281,8 +279,8 @@
     <string name="translation_service_no_response">Der Übersetzungsdienst hat nicht geantwortet.</string>
     <string name="translation_service_unreachable">Der Übersetzungsdienst ist nicht erreichbar.</string>
     <string name="try_again">Erneut versuchen</string>
-    <string name="two_free_hours_a_day_instead_of_one">Zwei kostenlose Stunden pro Tag statt einer</string>
-    <string name="two_hours_a_day_free">Zwei Stunden pro Tag, kostenlos</string>
+
+
     <string name="type_to_translate">Tippen zum Übersetzen</string>
     <string name="undeliverable_email">Lively kann keine E-Mails an diese Adresse senden.</string>
     <string name="up_to_10_hours_of_translation_a_day">Bis zu 10 Stunden Übersetzung pro Tag.</string>
@@ -310,4 +308,15 @@
     <string name="your_language">Ihre Sprache</string>
     <string name="your_soniox_balance_or_budget_is_used_up">Ihr Soniox-Guthaben oder Budget ist aufgebraucht.</string>
     <string name="youre_signed_in">Angemeldet</string>
+    <string name="weekly">Wöchentlich</string>
+    <string name="week">Woche</string>
+    <string name="seven_days_free">7 Tage kostenlos</string>
+    <string name="first_week_free">Die ersten 7 Tage sind kostenlos.</string>
+    <string name="start_free_trial">Gratis testen</string>
+    <string name="daily_free_time">Tägliche kostenlose Übersetzungszeit</string>
+    <string name="sign_in_more_time">Anmelden für mehr kostenlose Zeit</string>
+    <string name="free_time_comparison">Abgemeldet %1$d Min. · angemeldet %2$d Min.</string>
+    <string name="free_time_minutes">%1$d Min. täglich kostenlos</string>
+    <string name="paywall_free_cloud_minutes">Mit Lively Cloud hast du täglich %1$d Min. kostenlose Live-Übersetzung.</string>
+    <string name="daily_read_aloud_limit">Die Vorlesezeit für heute ist aufgebraucht.</string>
 </resources>

@@ -96,7 +96,6 @@
 "Deleting voice files…" = "جارٍ حذف ملفات الصوت…";
 "Detected when they speak" = "تُكتشف عندما يتحدث الطرف الآخر";
 "Done" = "تمّ";
-"Double the hour you get without an account." = "سجّل الدخول لتحصل على ساعتين مجانًا يوميًا بدلًا من ساعة.";
 "Download" = "تنزيل";
 "Download languages" = "تنزيل اللغات";
 "Download needed" = "التنزيل مطلوب";
@@ -128,9 +127,6 @@
 "Fix what was heard" = "إصلاح ما تم سماعه";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "يتكيف مع مستوى ضجيج الغرفة، ولا يستمع إلا لمن يكون صوته أعلى بشكل ملحوظ من الضجيج الخلفي.";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "للصوت دون اتصال بالإنترنت، حمّل الأصوات من مكتبة الأصوات غير المتصلة وحدد \"الأصوات المحمّلة\" في الترجمة من كلام إلى كلام. اختر لغة المتحدث قبل التحدث. قد تستمر التنزيلات النظامية بعد إلغاء الإعداد.";
-"Free gives you an hour a day, or two when you're signed in." = "النسخة المجانية تمنحك ساعة يومياً، أو ساعتين عند تسجيل الدخول.";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "ستتوفر الترجمة المجانية مجدداً غداً. يمنحك Lively Pro 10 ساعات يومياً.";
-"Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro." = "ستتوفر الترجمة المجانية مجدداً غداً. سجّل الدخول للحصول على ساعة إضافية اليوم، أو احصل على 10 ساعات يومياً مع النسخة الاحترافية.";
 "Get 10 hours a day" = "احصل على 10 ساعات يومياً";
 "Get Started" = "ابدأ الآن";
 "Handshake timed out" = "انتهت مهلة المصافحة (Handshake)";
@@ -208,7 +204,6 @@
 "Only the people right by the phone. For loud places like restaurants and stations." = "الأشخاص القريبون من الهاتف فقط. للأماكن الصاخبة مثل المطاعم والمحطات.";
 "Open Settings" = "فتح الإعدادات";
 "Open in Maps" = "فتح في الخرائط";
-"Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day." = "اختياري، ويستغرق بضع ثوانٍ. يضاعف تسجيل الدخول وقت الترجمة المجاني ليصبح ساعتين يوميًا.";
 "Original transcript unavailable" = "النص الأصلي غير متاح";
 "Original voice needs internet; translations stay visible." = "الصوت الأصلي يحتاج إلى إنترنت؛ تظل الترجمات مرئية.";
 "Original voice · online" = "الصوت الأصلي · عبر الإنترنت";
@@ -265,7 +260,6 @@
 "Sets your language and the local language when you arrive in another country. Lively uses your approximate location only to look up the country." = "يحدد لغتك واللغة المحلية عند وصولك إلى بلد آخر. تستخدم Lively موقعك التقريبي فقط للبحث عن البلد.";
 "Settings" = "الإعدادات";
 "Sign Out" = "تسجيل الخروج";
-"Sign in for another free hour" = "سجّل الدخول للحصول على ساعة مجانية أخرى";
 "Sign in on each one; your allowance comes along." = "سجّل الدخول في كل جهاز؛ ستنتقل معك المدة الممنوحة.";
 "Sign in to Lively" = "سجّل الدخول إلى Lively";
 "Sign out of Lively?" = "تسجيل الخروج من Lively؟";
@@ -334,7 +328,6 @@
 "Transcription error" = "خطأ في النسخ";
 "Translate" = "ترجمة";
 "Translate a photo" = "ترجمة صورة";
-"Translate for hours, every day." = "ترجم لساعات، كل يوم.";
 "Translate your audio and text via the [Lively Cloud](%@)." = "ترجم صوتك ونصك عبر [Lively Cloud](%@).";
 "Translated to %@" = "مترجم إلى %@";
 "Translation did not finish. Tap to retry." = "لم تكتمل الترجمة. اضغط لإعادة المحاولة.";
@@ -344,8 +337,6 @@
 "Translations into %@ play through your current audio output. Listening pauses during speaker playback." = "تُشغّل الترجمات إلى %@ عبر مخرج الصوت الحالي لديك. يتوقف الاستماع أثناء تشغيل الصوت.";
 "Translations play through your current audio output. Listening pauses during speaker playback." = "تُشغّل الترجمات عبر مخرج الصوت الحالي لديك. يتوقف الاستماع أثناء تشغيل السماعة.";
 "Try again" = "أعد المحاولة";
-"Two free hours a day instead of one" = "ساعتان مجاناً يومياً بدلاً من ساعة واحدة";
-"Two hours a day, free" = "ساعتان يومياً، مجاناً";
 "Type to translate" = "اكتب للترجمة";
 "Unavailable on this device" = "غير متاح على هذا الجهاز";
 "Up to 10 hours of translation a day." = "حتى 10 ساعات ترجمة يومياً.";
@@ -393,3 +384,13 @@
 "or" = "أو";
 "pickup.close" = "مدى قريب";
 "year" = "سنة";
+"Weekly" = "أسبوعي";
+"week" = "أسبوع";
+"7 days free" = "7 أيام مجانًا";
+"First 7 days free." = "أول 7 أيام مجانًا.";
+"Start free trial" = "بدء التجربة المجانية";
+"Daily free translation time" = "وقت الترجمة المجاني اليومي";
+"Sign in for more free time" = "سجّل الدخول للحصول على وقت مجاني إضافي";
+"%lld min signed out · %lld min signed in" = "%lld د دون تسجيل الدخول · %lld د بعد تسجيل الدخول";
+"%lld min of free time a day" = "%lld د مجانًا يوميًا";
+"Lively Cloud includes %lld min of free live translation per day." = "يتيح لك Lively Cloud الترجمة الفورية مجانًا لمدة %lld د يوميًا.";

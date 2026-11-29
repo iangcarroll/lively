@@ -30,8 +30,11 @@
  * Without GOOGLE_PLAY_SERVICE_ACCOUNT, the header is ignored.
  */
 
+import { waitUntil } from "cloudflare:workers";
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import { recordLifecycle, recordOrder } from "./paywall";
 import { observePlay } from "./staff/observations";
-import { hash, type Env } from "./broker";
+import { error, hash, INSTALL_ID, type Env } from "./broker";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
@@ -58,6 +61,8 @@ export interface PlaySubscription {
 export interface SubscriptionPurchaseV2 {
   subscriptionState?: string;
   testPurchase?: object;
+  startTime?: string;
+  externalAccountIdentifiers?: { obfuscatedExternalAccountId?: string };
   latestOrderId?: string;
   lineItems?: { productId?: string; expiryTime?: string; latestSuccessfulOrderId?: string }[];
 }
@@ -96,6 +101,9 @@ export async function proPlayPurchase(request: Request, env: Env, now: number): 
   if (purchase) {
     // Only fresh provider checks update reporting. A reporting outage must
     // never change the customer's entitlement or expose a purchase token.
+    if (purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId) {
+      waitUntil(recordPlayOrders(env, purchase, token, now).catch(() => console.error("Play order reporting failed")));
+    }
     await observePlay(env, purchase, tokenHash, now).catch(() => console.error("Play reporting write failed"));
   }
   const subscription = purchase ? proSubscriptionOf(purchase, `play:${tokenHash}`, env, now) : undefined;
@@ -133,7 +141,7 @@ async function fetchPurchase(token: string, env: Env, now: number): Promise<Subs
     if (response.status === 400 || response.status === 404 || response.status === 410) return undefined;
     // 401 means the access token went bad early; 403 means the service account lacks access in Play Console.
     if (response.status === 401) accessToken = undefined;
-    console.error("Google Play returned", response.status, await response.text());
+    console.error("Google Play returned", response.status);
     return "unavailable";
   } catch (e) {
     console.error("Google Play request failed", e);
@@ -158,7 +166,7 @@ async function getAccessToken(env: Env, now: number): Promise<string | undefined
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
   });
   if (!response.ok) {
-    console.error("Google OAuth returned", response.status, await response.text());
+    console.error("Google OAuth returned", response.status);
     return undefined;
   }
   const body = (await response.json()) as { access_token?: unknown; expires_in?: unknown };
@@ -198,4 +206,90 @@ function base64(value: string): Uint8Array {
 
 function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+interface PlayOrder {
+  orderId: string;
+  purchaseToken: string;
+  state: string;
+  createTime: string;
+  lineItems: {
+    productId: string;
+    total?: { currencyCode?: string; units?: string; nanos?: number };
+    subscriptionDetails?: { offerPhase?: string; offerPhaseDetails?: { freeTrialDetails?: object } };
+  }[];
+}
+
+// Subscription state also includes grace periods and free trials. Use the
+// successful order's actual payment, never the plan's advertised renewal price.
+export async function recordPlayOrders(env: Env, purchase: SubscriptionPurchaseV2, token: string, now: number) {
+  const id = purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? "";
+  const start = Date.parse(purchase.startTime ?? "");
+  if (!INSTALL_ID.test(id)) return;
+  const reference = id.toLowerCase();
+  if (purchase.testPurchase) {
+    await env.DB.prepare(`INSERT INTO paywall_play_test_installs(install_hash)
+      SELECT install_hash FROM paywall_cohort WHERE platform='android' AND reference=? ON CONFLICT DO NOTHING`)
+      .bind(reference).run();
+    return;
+  }
+  if (!Number.isFinite(start) || !await env.DB.prepare("SELECT 1 FROM paywall_cohort WHERE platform='android' AND reference=? AND reserved_ms<=?")
+    .bind(reference, start).first()) return;
+  for (const item of purchase.lineItems ?? []) {
+    const orderId = item.latestSuccessfulOrderId;
+    if (!item.productId || !list(env.PLAY_PRODUCT_IDS).includes(item.productId) || !orderId) continue;
+    if (await env.DB.prepare("SELECT 1 FROM paywall_orders WHERE order_hash=?")
+      .bind(await hash("play:order:" + orderId)).first()) continue;
+    const bearer = await getAccessToken(env, now);
+    if (!bearer) throw Error("Missing Play reporting credentials");
+    const response = await fetch(`${API}/${encodeURIComponent(env.PLAY_PACKAGE_NAME)}/orders/${encodeURIComponent(orderId)}`, {
+      headers: { Authorization: "Bearer " + bearer }, signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw Error("Play order lookup failed");
+    const order = await response.json<PlayOrder>();
+    if (order.orderId !== orderId || order.purchaseToken !== token ||
+        !["PROCESSED", "PARTIALLY_REFUNDED", "REFUNDED", "PENDING_REFUND"].includes(order.state)) continue;
+    const line = order.lineItems.find(line => line.productId === item.productId);
+    if (!line?.total || !line.subscriptionDetails) continue;
+    const amount = Math.round(Number(line.total.units ?? 0) * 1000 + (line.total.nanos ?? 0) / 1e6);
+    const trial = line.subscriptionDetails.offerPhase === "FREE_TRIAL" || !!line.subscriptionDetails.offerPhaseDetails?.freeTrialDetails;
+    await recordOrder(env, reference, "play", orderId, item.productId, start, Math.max(start, Date.parse(order.createTime)),
+      amount === 0 && trial, amount, line.total.currencyCode);
+  }
+}
+
+const pushKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
+export async function playNotification(request: Request, env: Env, now: number): Promise<Response> {
+  if (!env.PLAY_PUSH_EMAIL) return error(503, "push_disabled", "Play notifications are disabled.");
+  try {
+    const token = request.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
+    const { payload } = await jwtVerify(token ?? "", pushKeys, {
+      algorithms: ["RS256"], issuer: "https://accounts.google.com",
+      audience: "https://lively.cautela.hk/v1/play/notifications", requiredClaims: ["exp"],
+    });
+    if (payload.email !== env.PLAY_PUSH_EMAIL || payload.email_verified !== true) throw Error();
+  } catch { return error(401, "invalid_push", "Invalid push identity."); }
+  let message;
+  try {
+    const envelope = await request.json<{ message: { data: string } }>();
+    message = JSON.parse(atob(envelope.message.data));
+  } catch { return error(400, "invalid_message", "Invalid notification."); }
+  const update = message?.subscriptionNotification;
+  const voided = message?.voidedPurchaseNotification;
+  const token = update?.purchaseToken ?? voided?.purchaseToken;
+  if (message?.packageName === env.PLAY_PACKAGE_NAME && typeof token === "string" && PURCHASE_TOKEN.test(token)) {
+    const purchase = await fetchPurchase(token, env, now);
+    if (purchase === "unavailable") return error(503, "play_unavailable", "Retry later.");
+    if (purchase) {
+      await recordPlayOrders(env, purchase, token, now);
+      const reference = purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId;
+      const product = purchase.lineItems?.some(item => item.productId && list(env.PLAY_PRODUCT_IDS).includes(item.productId));
+      if (reference && !purchase.testPurchase && product) {
+        const kind = voided?.productType === 1 ? "refund" : update?.notificationType === 3 ? "canceled" :
+          [5,6].includes(update?.notificationType) ? "billing" : update?.notificationType === 13 ? "expired" : null;
+        if (kind) await recordLifecycle(env, reference, "play", kind, Number(message.eventTimeMillis));
+      }
+    }
+  }
+  return new Response(null, { status: 204 });
 }

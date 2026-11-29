@@ -96,7 +96,6 @@
 "Deleting voice files…" = "正在刪除語音檔案…";
 "Detected when they speak" = "對方開口時自動辨識";
 "Done" = "完成";
-"Double the hour you get without an account." = "登入後，每天的免費時數從一小時增加到兩小時。";
 "Download" = "下載";
 "Download languages" = "下載語言包";
 "Download needed" = "需要下載";
@@ -128,9 +127,6 @@
 "Fix what was heard" = "修正聽到的內容";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "根據房間音量調整，僅收錄明顯高於背景音的人聲。";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "離線音訊請至「離線語音庫」下載語音，並在「語音轉語音」中選取已下載的語音。對話前請先選擇說話者的語言。取消準備後，系統可能仍會繼續下載。";
-"Free gives you an hour a day, or two when you're signed in." = "免費版每天提供一小時使用時間，登入後可達兩小時。";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "免費翻譯明天恢復。Lively Pro 每天提供 10 小時。";
-"Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro." = "免費翻譯明天恢復。今天登入再享一小時，或升級 Pro 每天使用 10 小時。";
 "Get 10 hours a day" = "每天取得 10 小時";
 "Get Started" = "開始使用";
 "Handshake timed out" = "握手逾時";
@@ -208,7 +204,6 @@
 "Only the people right by the phone. For loud places like restaurants and stations." = "僅限靠近手機的人。適用於餐廳和車站等嘈雜場所。";
 "Open Settings" = "開啟設定";
 "Open in Maps" = "在地圖中開啟";
-"Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day." = "登入只需幾秒鐘，也可以略過。登入後，每天的免費翻譯時間會從一小時增加到兩小時。";
 "Original transcript unavailable" = "無法取得原始逐字稿";
 "Original voice needs internet; translations stay visible." = "原始語音需要網路；翻譯內容仍會顯示。";
 "Original voice · online" = "原始語音 · 線上";
@@ -265,7 +260,6 @@
 "Sets your language and the local language when you arrive in another country. Lively uses your approximate location only to look up the country." = "當您抵達其他國家時，會自動設定您的語言與當地語言。 Lively 僅使用您的大致位置來查詢國家。";
 "Settings" = "設定";
 "Sign Out" = "登出";
-"Sign in for another free hour" = "登入以再獲得一小時免費使用時間";
 "Sign in on each one; your allowance comes along." = "在每個裝置上登入；您的額度會一併轉移。";
 "Sign in to Lively" = "登入 Lively";
 "Sign out of Lively?" = "要登出 Lively 嗎？";
@@ -334,7 +328,6 @@
 "Transcription error" = "轉錄錯誤";
 "Translate" = "翻譯";
 "Translate a photo" = "翻譯照片";
-"Translate for hours, every day." = "每天數小時持續翻譯。";
 "Translate your audio and text via the [Lively Cloud](%@)." = "透過 [Lively Cloud](%@) 翻譯您的音訊和文字。";
 "Translated to %@" = "已翻譯為 %@";
 "Translation did not finish. Tap to retry." = "翻譯未完成。輕觸以重試。";
@@ -344,8 +337,6 @@
 "Translations into %@ play through your current audio output. Listening pauses during speaker playback." = "%@ 的翻譯將透過您目前的音訊輸出播放。 播放語音時，聆聽會暫停。";
 "Translations play through your current audio output. Listening pauses during speaker playback." = "翻譯內容會透過您目前的音訊輸出裝置播放。喇叭播放期間聆聽會暫停。";
 "Try again" = "再試一次";
-"Two free hours a day instead of one" = "每日免費時數從一小時增至兩小時";
-"Two hours a day, free" = "每天免費翻譯兩小時";
 "Type to translate" = "輸入以進行翻譯";
 "Unavailable on this device" = "此裝置不支援";
 "Up to 10 hours of translation a day." = "每天最多可翻譯 10 小時。";
@@ -393,3 +384,13 @@
 "or" = "或";
 "pickup.close" = "近距離";
 "year" = "年";
+"Weekly" = "按週訂閱";
+"week" = "週";
+"7 days free" = "免費 7 天";
+"First 7 days free." = "前 7 天免費。";
+"Start free trial" = "開始免費試用";
+"Daily free translation time" = "每日免費翻譯時間";
+"Sign in for more free time" = "登入以獲得更多免費時間";
+"%lld min signed out · %lld min signed in" = "未登入 %lld 分鐘 · 已登入 %lld 分鐘";
+"%lld min of free time a day" = "每天免費 %lld 分鐘";
+"Lively Cloud includes %lld min of free live translation per day." = "使用 Lively Cloud，每天可免費即時翻譯 %lld 分鐘。";

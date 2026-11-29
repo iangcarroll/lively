@@ -212,14 +212,66 @@ describe("email sign-in", () => {
 });
 
 describe("signed-in keys", () => {
+  it("carries anonymous listening into the account day and shares the remainder on another device", async () => {
+    const { token } = await signIn();
+    const accountRequest = keyRequest(token);
+    const anonymous = new Request(accountRequest);
+    anonymous.headers.delete("Authorization");
+    const policy = { ...local, PER_INSTALL_MINUTES_PER_DAY: "1", PER_USER_MINUTES_PER_DAY: "3" };
+    const first = await issueSonioxKey(anonymous, policy, NOW);
+    expect(await first.json()).toMatchObject({ max_session_seconds: 60, allowance: { signed_out_minutes: 1, signed_in_minutes: 3 } });
+    expect((await issueSonioxKey(anonymous, policy, NOW)).status).toBe(429);
+    const continuation = await issueSonioxKey(accountRequest, policy, NOW);
+    expect(await continuation.json()).toMatchObject({ max_session_seconds: 120 });
+    expect((await issueSonioxKey(keyRequest(token), policy, NOW)).status).toBe(429);
+    expect((await issueSonioxKey(anonymous, policy, NOW)).status).toBe(429);
+    expect((await issueSonioxKey(keyRequest(token), policy, NOW + 86_400_000)).status).toBe(200);
+  });
+
+  it.each([false, true])("isolates read-aloud from the live allowance and its report (signed in: %s)", async (signedIn) => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    const token = signedIn ? (await signIn()).token : undefined;
+    const request = keyRequest(token);
+    const endpoint = (path: string) => new Request("https://broker.test" + path, request);
+    await local.DB.prepare("UPDATE allowance_settings SET active=1, id='speech', percent=100, signed_out_minutes=1, signed_in_minutes=2").run();
+    try {
+      const config = { ...local, TTS_INSTALL_MINUTES_PER_DAY: "4", TTS_USER_MINUTES_PER_DAY: "6" };
+      const readAloud = () => worker.fetch(endpoint("/v1/soniox/tts-key"), config);
+      const live = () => worker.fetch(endpoint("/v1/soniox/key"), config);
+      const policy = await (await worker.fetch(endpoint("/v1/allowance"), config)).json<{
+        experiment: string; signed_out_minutes: number; signed_in_minutes: number;
+      }>();
+      const playbackSeconds = 60 * Number(signedIn ? config.TTS_USER_MINUTES_PER_DAY : config.TTS_INSTALL_MINUTES_PER_DAY);
+      const playbackKeys = playbackSeconds / Number(config.KEY_CHARGE_SECONDS);
+      for (let i = 0; i < playbackKeys; i++) {
+        const speech = await readAloud();
+        expect(speech.status).toBe(200);
+        expect(await speech.json()).toMatchObject({allowance: null});
+      }
+      const playbackDenial = await readAloud();
+      expect(playbackDenial.status).toBe(429);
+      expect(await playbackDenial.json()).toMatchObject({message: "Today's read-aloud time is used up."});
+      const report = local.DB.prepare("SELECT * FROM allowance_results WHERE experiment=? AND tier=?")
+        .bind(policy.experiment, signedIn ? "signed-in" : "signed-out");
+      expect(await report.first()).toBeNull();
+      const grant = await live();
+      expect(await grant.json()).toMatchObject({max_session_seconds: 60 * (signedIn ? policy.signed_in_minutes : policy.signed_out_minutes)});
+      const denial = await live();
+      expect(denial.status).toBe(429);
+      expect(await denial.json()).toMatchObject({limit_scope: "listening", allowance: policy});
+      expect(await report.first()).toMatchObject({listeners: 1, reached_limit: 1});
+    } finally {
+      await local.DB.prepare("UPDATE allowance_settings SET active=0").run();
+    }
+  });
+
   it("charges the account instead of the install", async () => {
     const { token, user } = await signIn();
     const response = await worker.fetch(keyRequest(token), local);
     expect(response.status).toBe(200);
     const sent = JSON.parse((soniox.mock.calls[0] as [string, RequestInit])[1].body as string);
     expect(sent.client_reference_id).toBe(await hash(`user:${user.id}`));
-    // A free account's 120 minutes a day, the most one session can run.
-    expect(sent.max_session_duration_seconds).toBe(7200);
+    expect(sent.max_session_duration_seconds).toBe(Number(local.KEY_CHARGE_SECONDS));
   });
 
   it("gives accounts their own daily budget across installs", async () => {

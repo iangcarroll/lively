@@ -15,12 +15,16 @@ final class StoreKitFlowTests {
 
         let pro = Pro.shared
         pro.start()
-        await pro.loadOffers()
-        guard case .ready(let offers) = pro.store else {
-            Issue.record("The paywall could not load the local StoreKit catalog.")
-            return
-        }
+        let offers = await Pro.offers(try await Product.products(for: Pro.productIDs))
         #expect(Set(offers.map(\.id)) == Set(Pro.productIDs))
+        let yearlyTrial = try #require(offers.first { $0.id.hasSuffix("yearly_trial") })
+        #expect(yearlyTrial.freeWeek)
+        for alternate in ["weekly", "monthly"] {
+            let (ordered, enrolled) = Paywall(experiment: "plans-v1", plans: ["yearly_trial", alternate]).resolve(offers)
+            #expect(enrolled && ordered.first?.id == yearlyTrial.id && ordered.last?.id.hasSuffix(alternate) == true)
+        }
+        let (fallback, enrolled) = Paywall(experiment: "plans-v1", plans: ["weekly", "missing"]).resolve(offers)
+        #expect(!enrolled && fallback.map(\.id) == Paywall.control.resolve(offers).0.map(\.id))
         #if os(iOS)
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -96,7 +96,6 @@
 "Deleting voice files…" = "Sprachdateien werden gelöscht…";
 "Detected when they speak" = "Wird beim Sprechen erkannt";
 "Done" = "Fertig";
-"Double the hour you get without an account." = "Mit Anmeldung verdoppelt sich die kostenlose Stunde pro Tag.";
 "Download" = "Herunterladen";
 "Download languages" = "Sprachen herunterladen";
 "Download needed" = "Download erforderlich";
@@ -128,9 +127,6 @@
 "Fix what was heard" = "Gehörtes korrigieren";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "Passt sich der Raumlautstärke an und hört nur Personen deutlich lauter als das Hintergrundgeräusch.";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "Für Offline-Audio laden Sie Stimmen in der Offline-Stimmenbibliothek herunter und wählen Sie \"Heruntergeladene Stimmen\" bei Speech-to-Speech. Wählen Sie die Sprache des Sprechers vor dem Sprechen. Systemdownloads können nach Abbruch der Vorbereitung fortgesetzt werden.";
-"Free gives you an hour a day, or two when you're signed in." = "Kostenlos bietet Ihnen eine Stunde pro Tag oder zwei, wenn Sie angemeldet sind.";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "Kostenlose Übersetzung ist morgen wieder verfügbar. Lively Pro bietet Ihnen 10 Stunden pro Tag.";
-"Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro." = "Kostenlose Übersetzung ist morgen wieder verfügbar. Melden Sie sich an für eine weitere Stunde heute oder erhalten Sie 10 Stunden pro Tag mit Pro.";
 "Get 10 hours a day" = "Erhalten Sie 10 Stunden pro Tag";
 "Get Started" = "Loslegen";
 "Handshake timed out" = "Handshake-Zeitüberschreitung";
@@ -208,7 +204,6 @@
 "Only the people right by the phone. For loud places like restaurants and stations." = "Nur Personen direkt am Telefon. Für laute Orte wie Restaurants und Bahnhöfe.";
 "Open Settings" = "Einstellungen öffnen";
 "Open in Maps" = "In Maps öffnen";
-"Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day." = "Die Anmeldung ist freiwillig und dauert nur wenige Sekunden. Damit verdoppelt sich Ihre kostenlose Übersetzungszeit auf zwei Stunden pro Tag.";
 "Original transcript unavailable" = "Originaltranskript nicht verfügbar";
 "Original voice needs internet; translations stay visible." = "Originalstimme benötigt Internet; Übersetzungen bleiben sichtbar.";
 "Original voice · online" = "Originalstimme · Online";
@@ -265,7 +260,6 @@
 "Sets your language and the local language when you arrive in another country. Lively uses your approximate location only to look up the country." = "Legt Ihre Sprache und die lokale Sprache fest, wenn Sie ein anderes Land erreichen. Lively verwendet Ihren ungefähren Standort nur zur Ermittlung des Landes.";
 "Settings" = "Einstellungen";
 "Sign Out" = "Abmelden";
-"Sign in for another free hour" = "Melden Sie sich an, um eine weitere kostenlose Stunde zu erhalten";
 "Sign in on each one; your allowance comes along." = "Melden Sie sich auf jedem Gerät an; Ihr Guthaben wird übernommen.";
 "Sign in to Lively" = "Bei Lively anmelden";
 "Sign out of Lively?" = "Lively verlassen?";
@@ -334,7 +328,6 @@
 "Transcription error" = "Transkriptionsfehler";
 "Translate" = "Übersetzen";
 "Translate a photo" = "Ein Foto übersetzen";
-"Translate for hours, every day." = "Stündlich übersetzen, jeden Tag.";
 "Translate your audio and text via the [Lively Cloud](%@)." = "Übersetzen Sie Ihren Audio- und Textinhalt über die [Lively Cloud](%@).";
 "Translated to %@" = "Übersetzt nach %@";
 "Translation did not finish. Tap to retry." = "Die Übersetzung wurde nicht abgeschlossen. Tippen Sie, um es erneut zu versuchen.";
@@ -344,8 +337,6 @@
 "Translations into %@ play through your current audio output. Listening pauses during speaker playback." = "Übersetzungen nach %@ werden über Ihre aktuelle Audioausgabe wiedergegeben. Das Zuhören pausiert während der Wiedergabe des Sprechers.";
 "Translations play through your current audio output. Listening pauses during speaker playback." = "Übersetzungen werden über Ihre aktuelle Audioausgabe wiedergegeben. Das Abhören pausiert während der Lautsprecherausgabe.";
 "Try again" = "Erneut versuchen";
-"Two free hours a day instead of one" = "Zwei kostenlose Stunden pro Tag statt einer";
-"Two hours a day, free" = "Zwei Stunden pro Tag, kostenlos";
 "Type to translate" = "Tippen zum Übersetzen";
 "Unavailable on this device" = "Auf diesem Gerät nicht verfügbar";
 "Up to 10 hours of translation a day." = "Bis zu 10 Stunden Übersetzung pro Tag.";
@@ -393,3 +384,13 @@
 "or" = "oder";
 "pickup.close" = "Nahbereich";
 "year" = "Jahr";
+"Weekly" = "Wöchentlich";
+"week" = "Woche";
+"7 days free" = "7 Tage kostenlos";
+"First 7 days free." = "Die ersten 7 Tage sind kostenlos.";
+"Start free trial" = "Gratis testen";
+"Daily free translation time" = "Tägliche kostenlose Übersetzungszeit";
+"Sign in for more free time" = "Anmelden für mehr kostenlose Zeit";
+"%lld min signed out · %lld min signed in" = "Abgemeldet %lld Min. · angemeldet %lld Min.";
+"%lld min of free time a day" = "%lld Min. täglich kostenlos";
+"Lively Cloud includes %lld min of free live translation per day." = "Mit Lively Cloud hast du täglich %lld Min. kostenlose Live-Übersetzung.";

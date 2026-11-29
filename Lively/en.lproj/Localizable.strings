@@ -96,7 +96,6 @@
 "Deleting voice files…" = "Deleting voice files…";
 "Detected when they speak" = "Detected when they speak";
 "Done" = "Done";
-"Double the hour you get without an account." = "Double the hour you get without an account.";
 "Download" = "Download";
 "Download languages" = "Download languages";
 "Download needed" = "Download needed";
@@ -128,9 +127,6 @@
 "Fix what was heard" = "Fix what was heard";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "Follows how loud the room is, and only hears people noticeably louder than the background.";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation.";
-"Free gives you an hour a day, or two when you're signed in." = "Free gives you an hour a day, or two when you're signed in.";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "Free translation is back tomorrow. Lively Pro gives you 10 hours a day.";
-"Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro." = "Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro.";
 "Get 10 hours a day" = "Get 10 hours a day";
 "Get Started" = "Get Started";
 "Handshake timed out" = "Handshake timed out";
@@ -208,7 +204,6 @@
 "Only the people right by the phone. For loud places like restaurants and stations." = "Only the people right by the phone. For loud places like restaurants and stations.";
 "Open Settings" = "Open Settings";
 "Open in Maps" = "Open in Maps";
-"Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day." = "Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day.";
 "Original transcript unavailable" = "Original transcript unavailable";
 "Original voice needs internet; translations stay visible." = "Original voice needs internet; translations stay visible.";
 "Original voice · online" = "Original voice · online";
@@ -265,7 +260,6 @@
 "Sets your language and the local language when you arrive in another country. Lively uses your approximate location only to look up the country." = "Sets your language and the local language when you arrive in another country. Lively uses your approximate location only to look up the country.";
 "Settings" = "Settings";
 "Sign Out" = "Sign Out";
-"Sign in for another free hour" = "Sign in for another free hour";
 "Sign in on each one; your allowance comes along." = "Sign in on each one; your allowance comes along.";
 "Sign in to Lively" = "Sign in to Lively";
 "Sign out of Lively?" = "Sign out of Lively?";
@@ -334,7 +328,6 @@
 "Transcription error" = "Transcription error";
 "Translate" = "Translate";
 "Translate a photo" = "Translate a photo";
-"Translate for hours, every day." = "Translate for hours, every day.";
 "Translate your audio and text via the [Lively Cloud](%@)." = "Translate your audio and text via the [Lively Cloud](%@).";
 "Translated to %@" = "Translated to %@";
 "Translation did not finish. Tap to retry." = "Translation did not finish. Tap to retry.";
@@ -344,8 +337,6 @@
 "Translations into %@ play through your current audio output. Listening pauses during speaker playback." = "Translations into %@ play through your current audio output. Listening pauses during speaker playback.";
 "Translations play through your current audio output. Listening pauses during speaker playback." = "Translations play through your current audio output. Listening pauses during speaker playback.";
 "Try again" = "Try again";
-"Two free hours a day instead of one" = "Two free hours a day instead of one";
-"Two hours a day, free" = "Two hours a day, free";
 "Type to translate" = "Type to translate";
 "Unavailable on this device" = "Unavailable on this device";
 "Up to 10 hours of translation a day." = "Up to 10 hours of translation a day.";
@@ -393,3 +384,13 @@
 "or" = "or";
 "pickup.close" = "Close";
 "year" = "year";
+"Weekly" = "Weekly";
+"week" = "week";
+"7 days free" = "7 days free";
+"First 7 days free." = "First 7 days free.";
+"Start free trial" = "Start free trial";
+"Daily free translation time" = "Daily free translation time";
+"Sign in for more free time" = "Sign in for more free time";
+"%lld min signed out · %lld min signed in" = "%lld min signed out · %lld min signed in";
+"%lld min of free time a day" = "%lld min of free time a day";
+"Lively Cloud includes %lld min of free live translation per day." = "Lively Cloud includes %lld min of free live translation per day.";

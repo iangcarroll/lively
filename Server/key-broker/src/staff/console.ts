@@ -1,3 +1,5 @@
+import { experimentsPage } from "./experiment-views";
+import type { StaffExperiments } from "./experiments";
 import { authorizeStaff, type StaffPolicy } from "./access";
 import type { StaffReports } from "./reports";
 import { accountPage, overviewPage, subscriptionsPage, type Section } from "./views";
@@ -7,6 +9,7 @@ import { styles } from "./styles";
 
 const ORIGIN = "https://admin-lively.cautela.hk";
 export interface ConsoleEnv extends StaffPolicy {
+  EXPERIMENTS?: Pick<StaffExperiments, "list" | "create" | "change" | "allowance" | "setAllowance">;
   BIDS: Pick<StaffBids, "list" | "get" | "update">;
   STAFF_READ_LIMIT: RateLimit;
   REPORTS: Pick<StaffReports, "overview" | "account" | "recentSubscriptions" | "subscription">;
@@ -64,20 +67,36 @@ export default {
       operator = staff.operator;
       const access = staff.access;
       const edit = /^\/bids\/([1-9]\d*)\/([1-9]\d*)\/(default|[1-9]\d*)$/.exec(url.pathname);
-      const home: Section = access.analyst ? "overview" : access.support ? "users" : "bids";
+      const home: Section = access.analyst ? "overview" : access.support ? "users" : access.adsManager ? "bids" : "paywalls";
       const paths: Record<string, Section> = { "/": home, "/overview": "overview", "/users": "users",
-        "/subscriptions": "subscriptions", "/bids": "bids" };
+        "/subscriptions": "subscriptions", "/bids": "bids", "/paywalls": "paywalls" };
       const section = edit ? "bids" : Object.hasOwn(paths, url.pathname) ? paths[url.pathname] : undefined;
       if (url.search && !(url.pathname === "/bids" && /^\?campaign=[1-9]\d*$/.test(url.search))) return response("Use the search form.", 400);
       if (url.pathname === "/console.css" && request.method === "GET") return response(styles, 200, "text/css");
       if (!section) return response("Not found", 404);
       action = section;
-      if (section === "bids" ? !access.adsManager : section === "overview" ? !access.analyst : !access.support) return denied();
+      if (section === "paywalls" ? !access.paywallManager : section === "bids" ? !access.adsManager : section === "overview" ? !access.analyst : !access.support) return denied();
       if (!(await env.STAFF_READ_LIMIT.limit({ key: operator })).success) {
         audit("rate_limited");
         const res = response("Too many staff requests. Try again in a minute.", 429);
         res.headers.set("Retry-After", "60");
         return res;
+      }
+      if (section === "paywalls") {
+        const service = env.EXPERIMENTS;
+        if (!service) return response("Paywall management is unavailable.", 503);
+        if (request.method === "GET") {
+          audit("viewed"); return response(experimentsPage(access, await service.list(), undefined, await service.allowance()), 200, "text/html");
+        }
+        if (request.method !== "POST") return response("Method not allowed", 405);
+        const form = await readForm(request);
+        if (!form) return response("Submit changes from the console.", 400);
+        const input = Object.fromEntries(form);
+        action = "paywall_update";
+        const result = ["start-allowance", "stop-allowance"].includes(input.action) ? await service.setAllowance(input) : input.action === "create" ? await service.create(input)
+          : await service.change(input.id, Number(input.revision), input.action);
+        audit(result);
+        return response(experimentsPage(access, await service.list(), result, await service.allowance()), { saved: 200, invalid: 400, conflict: 409 }[result], "text/html");
       }
       if (section === "bids") {
         try {

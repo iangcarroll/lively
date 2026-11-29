@@ -1,6 +1,7 @@
 package sh.ian.lively.model
 
 import sh.ian.lively.R
+import sh.ian.lively.BuildConfig
 import sh.ian.lively.support.modelString
 import android.app.Activity
 import android.content.Context
@@ -38,6 +39,8 @@ class Pro(
     context: Context,
     private val scope: CoroutineScope,
     private val account: Account?,
+    private val broker: String?,
+    private val paywallID: String,
     private val isDemo: () -> Boolean,
 ) {
     /** One way to pay, as the store shows it. */
@@ -50,6 +53,8 @@ class Pro(
         val badge: String?,
         val details: ProductDetails?,
         val offerToken: String?,
+        val freeWeek: Boolean = false,
+        val currency: String? = null,
     )
 
     sealed interface StoreState {
@@ -65,6 +70,33 @@ class Pro(
         private set
     /** Set when a free day's allowance runs out, so the app can offer Pro. */
     var freeLimitReached by mutableStateOf(false)
+    private var allowance by mutableStateOf<FreeAllowance?>(null)
+    private var allowanceToken by mutableStateOf<String?>(null)
+    val currentAllowance: FreeAllowance? get() = when {
+        isDemo() -> FreeAllowance(5, 30)
+        allowanceToken == account?.token -> allowance
+        else -> null
+    }
+
+    suspend fun refreshAllowance(installID: String) {
+        if (isDemo() || broker == null) return
+        val token = account?.token
+        val policy = FreeAllowance.fetch(broker, installID, token) ?: return
+        receivedAllowance(policy, token)
+    }
+
+    fun receivedAllowance(policy: FreeAllowance, token: String?) {
+        if (token != account?.token) return
+        allowanceToken = token
+        allowance = policy
+    }
+
+    fun reachedListeningLimit(policy: FreeAllowance?, token: String?) {
+        if (token != account?.token) return
+        if (policy != null) receivedAllowance(policy, token)
+        freeLimitReached = true
+    }
+
     /** A demo-mode purchase, so screenshots can show the subscribed state. */
     private var demoSubscribed by mutableStateOf(false)
 
@@ -83,6 +115,7 @@ class Pro(
         .enableAutoServiceReconnection()
         .build()
 
+    private var ownershipKnown = false
     private var connecting = false
     /** Gives up on a store that never answers; see [start]. */
     private var loadingTimeout: Job? = null
@@ -134,7 +167,8 @@ class Pro(
         val owned = client.queryPurchasesAsync(
             QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
         )
-        if (owned.billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+        ownershipKnown = owned.billingResult.responseCode == BillingClient.BillingResponseCode.OK
+        if (ownershipKnown) {
             apply(owned.purchasesList)
         }
         if (isDemo()) return
@@ -159,7 +193,7 @@ class Pro(
     }
 
     /** Opens Google Play's purchase sheet for [offer]. */
-    fun buy(activity: Activity, offer: Offer) {
+    fun buy(activity: Activity, offer: Offer, reference: String?) {
         if (isDemo()) {
             demoSubscribed = true
             freeLimitReached = false
@@ -170,7 +204,9 @@ class Pro(
             .setProductDetails(details)
             .apply { offer.offerToken?.let(::setOfferToken) }
             .build()
-        client.launchBillingFlow(activity, BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(params)).build())
+        val flow = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(params))
+        reference?.let(flow::setObfuscatedAccountId)
+        client.launchBillingFlow(activity, flow.build())
     }
 
     /** Google Play's own page for this subscription, where it's cancelled or changed. */
@@ -208,25 +244,54 @@ class Pro(
     }
 
     private fun offers(details: List<ProductDetails>): List<Offer> {
-        val raw = details.sortedBy { PRODUCT_IDS.indexOf(it.productId) }.mapNotNull { product ->
-            // The base plan: the offer with no special pricing phases.
-            val offer = product.subscriptionOfferDetails?.minByOrNull { it.pricingPhases.pricingPhaseList.size } ?: return@mapNotNull null
-            val phase = offer.pricingPhases.pricingPhaseList.lastOrNull() ?: return@mapNotNull null
-            Triple(product, offer.offerToken, phase)
+        val raw = details.mapNotNull { product ->
+            val options = product.subscriptionOfferDetails.orEmpty()
+            val trial = options.firstOrNull { option ->
+                val phases = option.pricingPhases.pricingPhaseList
+                product.productId == Paywall.PREFIX + "yearly_trial" && option.offerId == "free-week" &&
+                    phases.size == 2 && phases.first().priceAmountMicros == 0L &&
+                    phases.first().billingCycleCount == 1 && phases.first().billingPeriod in listOf("P1W", "P7D")
+            }
+            val offer = trial ?: options.firstOrNull { it.offerId == null && it.pricingPhases.pricingPhaseList.size == 1 }
+                ?: return@mapNotNull null
+            val phase = offer.pricingPhases.pricingPhaseList.last()
+            if (phase.recurrenceMode != ProductDetails.RecurrenceMode.INFINITE_RECURRING ||
+                phase.billingPeriod !in listOf("P1W", "P1M", "P1Y") || phase.priceAmountMicros <= 0) return@mapNotNull null
+            Triple(product, offer, phase)
         }
-        val monthly = raw.firstOrNull { it.third.billingPeriod == "P1M" }?.third?.priceAmountMicros
-        return raw.map { (product, token, phase) ->
-            val yearly = phase.billingPeriod == "P1Y"
-            Offer(
-                productID = product.productId,
-                title = if (yearly) modelString(R.string.yearly) { "Yearly" } else modelString(R.string.monthly) { "Monthly" },
-                price = phase.formattedPrice,
-                period = if (yearly) "year" else "month",
-                badge = if (yearly && monthly != null) savingBadge(phase.priceAmountMicros, monthly) else null,
-                details = product,
-                offerToken = token,
-            )
+        val monthly = raw.firstOrNull { it.first.productId == Paywall.PREFIX + "monthly" }?.third?.priceAmountMicros
+        return raw.map { (product, offer, phase) ->
+            val (title, period) = when (phase.billingPeriod) {
+                "P1Y" -> modelString(R.string.yearly) { "Yearly" } to "year"
+                "P1W" -> modelString(R.string.weekly) { "Weekly" } to "week"
+                else -> modelString(R.string.monthly) { "Monthly" } to "month"
+            }
+            Offer(product.productId, title, phase.formattedPrice, period,
+                if (product.productId == Paywall.PREFIX + "yearly" && monthly != null) savingBadge(phase.priceAmountMicros, monthly) else null,
+                product, offer.offerToken, offer.offerId == "free-week", phase.priceCurrencyCode)
         }
+    }
+
+    suspend fun offering(catalog: List<Offer>, placement: String): Pair<List<Offer>, String?> {
+        if (isDemo()) {
+            val preview = when (sh.ian.lively.support.DebugFlags.paywall) {
+                "B" -> Paywall("plans-v1", listOf("yearly_trial", "monthly"))
+                "C" -> Paywall("plans-v1", listOf("yearly_trial", "weekly"))
+                else -> Paywall.CONTROL
+            }
+            return preview.resolve(catalog).first to null
+        }
+        val remote = if (!BuildConfig.DEBUG && broker != null && ownershipKnown && !isPro && catalog.size == PRODUCT_IDS.size) {
+            Paywall.request(broker, paywallID, placement, "assign", eligible = catalog.any { it.freeWeek }, currency = catalog.first().currency)
+        } else null
+        val (offers, enrolled) = (remote ?: Paywall.CONTROL).resolve(catalog)
+        val reference = remote?.reference?.takeIf { enrolled }
+        if (reference != null) event("received", placement, reference)
+        return offers to reference
+    }
+
+    fun event(action: String, placement: String, reference: String) {
+        if (broker != null && !isDemo()) scope.launch { Paywall.request(broker, paywallID, placement, action, reference) }
     }
 
     private fun unavailableMessage(result: BillingResult) = when (result.responseCode) {
@@ -238,8 +303,8 @@ class Pro(
     }
 
     companion object {
-        /** The Play subscriptions, monthly first. They must match the broker's `PLAY_PRODUCT_IDS`. */
-        val PRODUCT_IDS = listOf("sh.ian.lively.pro.monthly", "sh.ian.lively.pro.yearly")
+        /** The supported Play subscriptions. They must match the broker's `PLAY_PRODUCT_IDS`. */
+        val PRODUCT_IDS = Paywall.CATALOG.map { Paywall.PREFIX + it }
 
         /** How long the plans screen waits for Google Play before saying it can't be reached. */
         private const val LOADING_TIMEOUT_MS = 10_000L
@@ -261,6 +326,8 @@ class Pro(
         /** `Config/Lively.storekit`'s local test prices, for demo mode. */
         private val DEMO_OFFERS get() = listOf(
             Offer("sh.ian.lively.pro.yearly", modelString(R.string.yearly) { "Yearly" }, "$39.99", "year", savingBadge(39_990_000, 4_990_000), null, null),
+            Offer(Paywall.PREFIX + "yearly_trial", modelString(R.string.yearly) { "Yearly" }, "$39.99", "year", null, null, null, true),
+            Offer(Paywall.PREFIX + "weekly", modelString(R.string.weekly) { "Weekly" }, "$2.99", "week", null, null, null),
             Offer("sh.ian.lively.pro.monthly", modelString(R.string.monthly) { "Monthly" }, "$4.99", "month", null, null, null),
         )
     }

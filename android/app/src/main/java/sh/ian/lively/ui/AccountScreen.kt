@@ -169,7 +169,7 @@ fun AccountContent(account: Account, modifier: Modifier = Modifier, pro: Pro? = 
                     Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
                         SignInForm(account)
                         Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
-                            Benefit(Icons.Rounded.Timer, Color(0xFFFF9500), stringResource(R.string.two_hours_a_day_free), stringResource(R.string.double_the_hour_you_get_without_an_account))
+                            Benefit(Icons.Rounded.Timer, Color(0xFFFF9500), stringResource(R.string.daily_free_time), freeAllowanceText())
                             Benefit(Icons.Rounded.Devices, Color(0xFF007AFF), stringResource(R.string.on_all_your_devices), stringResource(R.string.account_multiple_devices_benefit))
                             Benefit(
                                 Icons.Rounded.Key, Color(0xFF34C759), stringResource(R.string.no_password_to_remember),
@@ -211,9 +211,9 @@ private fun Header(account: Account) {
         )
         Text(
             if (account.isSignedIn) {
-                stringResource(R.string.signed_in_allowance_summary)
+                freeAllowanceText()
             } else {
-                stringResource(R.string.onboarding_sign_in_body)
+                stringResource(R.string.sign_in_more_time)
             },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -223,7 +223,7 @@ private fun Header(account: Account) {
 }
 
 @Composable
-fun Benefit(icon: ImageVector, color: Color, title: String, detail: String) {
+fun Benefit(icon: ImageVector, color: Color, title: String, detail: String? = null) {
     Row(
         Modifier.semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -231,7 +231,7 @@ fun Benefit(icon: ImageVector, color: Color, title: String, detail: String) {
         SettingsIcon(icon, color)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -273,7 +273,7 @@ private fun SignedInCard(account: Account, email: String, pro: Pro?, onPro: () -
                     }
                 }
             }
-            // Signed in is two hours a day; Pro is the next step up.
+            // Offer the higher Pro allowance.
             if (pro != null && !pro.isPro) {
                 HorizontalDivider(Modifier.padding(start = 66.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 Row(

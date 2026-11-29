@@ -16,7 +16,7 @@ final class Account {
     static let shared: Account? = SonioxKeyProvider.brokerURL.map { Account(brokerURL: $0) }
 
     private(set) var email: String?
-    @ObservationIgnored private(set) var token: String?
+    private(set) var token: String?
     private(set) var hasFreePro: Bool {
         didSet { UserDefaults.standard.set(hasFreePro, forKey: Self.freeProKey) }
     }
@@ -48,9 +48,19 @@ final class Account {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
         session = URLSession(configuration: configuration)
-        token = Keychain.read(account: Self.tokenAccount)
-        email = token == nil ? nil : Keychain.read(account: Self.emailAccount)
-        hasFreePro = token != nil && UserDefaults.standard.bool(forKey: Self.freeProKey)
+        #if DEBUG
+        // Keep allowance previews independent of a real account on the device.
+        if UserDefaults.standard.bool(forKey: "LivelyDemo"),
+           let state = UserDefaults.standard.string(forKey: "LivelyPreviewAccount") {
+            email = state == "signed-in" ? "demo@privaterelay.appleid.com" : nil
+            hasFreePro = false
+            return
+        }
+        #endif
+        let storedToken = Keychain.read(account: Self.tokenAccount)
+        token = storedToken
+        email = storedToken == nil ? nil : Keychain.read(account: Self.emailAccount)
+        hasFreePro = storedToken != nil && UserDefaults.standard.bool(forKey: Self.freeProKey)
     }
 
     #if DEBUG

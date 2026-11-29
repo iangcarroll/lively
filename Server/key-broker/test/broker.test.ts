@@ -53,8 +53,7 @@ describe("POST /v1/soniox/key", () => {
     const body = await response.json<{ api_key: string; expires_at: string; expires_in_seconds: number; max_session_seconds: number }>();
     expect(body.api_key).toMatch(/^temp:/);
     expect(body.expires_at).toBe("2026-10-20T12:01:30Z");
-    // Capped to the free day's 60 minutes.
-    expect(body.max_session_seconds).toBe(3600);
+    expect(body.max_session_seconds).toBe(Number(env.KEY_CHARGE_SECONDS));
     expect(body.expires_in_seconds).toBe(300);
 
     expect(soniox).toHaveBeenCalledOnce();
@@ -65,7 +64,7 @@ describe("POST /v1/soniox/key", () => {
       usage_type: "transcribe_websocket",
       expires_in_seconds: 300,
       single_use: true,
-      max_session_duration_seconds: 3600,
+      max_session_duration_seconds: body.max_session_seconds,
       client_reference_id: await hash(`install:${installID}`),
     });
   });
@@ -138,13 +137,14 @@ describe("POST /v1/soniox/tts-key", () => {
   });
 
   it("counts its keys apart from listening keys", async () => {
+    const local = withEnv({PER_INSTALL_MINUTES_PER_DAY: "60"});
     const installID = crypto.randomUUID();
     const ip = randomIP();
     for (let i = 0; i < Number(env.PER_INSTALL_KEYS_PER_MINUTE); i++) {
-      expect((await worker.fetch(keyRequest(installID, ip), env)).status).toBe(200);
+      expect((await worker.fetch(keyRequest(installID, ip), local)).status).toBe(200);
     }
-    expect((await worker.fetch(keyRequest(installID, ip), env)).status).toBe(429);
-    expect((await worker.fetch(ttsRequest(installID, ip), env)).status).toBe(200);
+    expect((await worker.fetch(keyRequest(installID, ip), local)).status).toBe(429);
+    expect((await worker.fetch(ttsRequest(installID, ip), local)).status).toBe(200);
   });
 });
 
@@ -229,18 +229,64 @@ describe("regions", () => {
 });
 
 describe("rate limits", () => {
+  it("returns the same A/B limits it enforces, caps simultaneous keys, and counts each listener once", async () => {
+    const local = withEnv({ PER_INSTALL_KEYS_PER_MINUTE: "100" });
+    await env.DB.prepare("UPDATE allowance_settings SET active=1,id='time-test',percent=50,signed_out_minutes=3,signed_in_minutes=15").run();
+    const seen = new Set<string>();
+    for (let attempt=0; attempt<64 && seen.size<2; attempt++) {
+      const id = crypto.randomUUID();
+      const read = () => worker.fetch(keyRequest(id, undefined, {path:"/v1/allowance"}), local)
+        .then(r => r.json<{ arm: string; signed_out_minutes: number; experiment: string }>());
+      const assignment = await read();
+      if (seen.has(assignment.arm)) continue;
+      expect(await read()).toEqual(assignment);
+      seen.add(assignment.arm);
+      const results = await Promise.all(Array.from({length:6}, () => issueSonioxKey(keyRequest(id), local, NOW)));
+      let granted = 0;
+      for (const response of results) {
+        const body = await response.json<{ allowance: typeof assignment; max_session_seconds: number; plan: string }>();
+        expect(body.allowance).toEqual(assignment);
+        if (response.ok) granted += body.max_session_seconds;
+        else { expect(response.status).toBe(429); expect(body.plan).toBe("free"); }
+      }
+      expect(granted).toBe(60 * assignment.signed_out_minutes);
+      const report = await env.DB.prepare("SELECT * FROM allowance_results WHERE experiment=? AND arm=?")
+        .bind(assignment.experiment, assignment.arm).first();
+      expect(report).toMatchObject({listeners:1,reached_limit:1,minutes:assignment.signed_out_minutes});
+    }
+    expect(seen).toEqual(new Set(["A","B"]));
+    await env.DB.prepare("UPDATE allowance_settings SET active=0").run();
+  });
   it("limits keys per install per minute", async () => {
+    const local = withEnv({PER_INSTALL_MINUTES_PER_DAY: "60"});
     const id = crypto.randomUUID();
     for (let i = 0; i < 6; i++) {
-      expect((await issueSonioxKey(keyRequest(id), env, NOW)).status).toBe(200);
+      expect((await issueSonioxKey(keyRequest(id), local, NOW)).status).toBe(200);
     }
-    const limited = await issueSonioxKey(keyRequest(id), env, NOW);
+    const limited = await issueSonioxKey(keyRequest(id), local, NOW);
     expect(limited.status).toBe(429);
     expect(limited.headers.get("Retry-After")).toBe("30");
     expect(soniox).toHaveBeenCalledTimes(6);
 
     // The next minute starts fresh.
-    expect((await issueSonioxKey(keyRequest(id), env, NOW + 60_000)).status).toBe(200);
+    expect((await issueSonioxKey(keyRequest(id), local, NOW + 60_000)).status).toBe(200);
+  });
+
+  it("bounds the final free session and its credential validity at the UTC reset", async () => {
+    const midnight = Date.UTC(2026, 9, 21);
+    const id = crypto.randomUUID();
+    const result = await issueSonioxKey(keyRequest(id), env, midnight - 31_000);
+    const body = await result.json<{max_session_seconds: number; expires_in_seconds: number}>();
+    expect(body.max_session_seconds).toBeGreaterThan(0);
+    expect(body.expires_in_seconds).toBeGreaterThan(10);
+    expect(body.max_session_seconds + body.expires_in_seconds).toBeLessThanOrEqual(31);
+    const waiting = await issueSonioxKey(keyRequest(id), env, midnight - 10_000);
+    expect(waiting.status).toBe(429);
+    expect(waiting.headers.get("Retry-After")).toBe("10");
+    expect(await waiting.json()).not.toHaveProperty("plan");
+    expect(soniox).toHaveBeenCalledOnce();
+    const next = await issueSonioxKey(keyRequest(id), env, midnight);
+    expect((await next.json<typeof body>()).max_session_seconds).toBeGreaterThan(body.max_session_seconds);
   });
 
   it("charges listening time per day and caps the session to what's left", async () => {
@@ -248,7 +294,7 @@ describe("rate limits", () => {
     const local = withEnv({ PER_INSTALL_MINUTES_PER_DAY: "4", PER_INSTALL_KEYS_PER_MINUTE: "100" });
 
     const first = await issueSonioxKey(keyRequest(id), local, NOW);
-    expect((await first.json<{ max_session_seconds: number }>()).max_session_seconds).toBe(240);
+    expect((await first.json<{ max_session_seconds: number }>()).max_session_seconds).toBe(Number(local.KEY_CHARGE_SECONDS));
     const second = await issueSonioxKey(keyRequest(id), local, NOW);
     expect((await second.json<{ max_session_seconds: number }>()).max_session_seconds).toBe(120);
     const lastBody = JSON.parse((soniox.mock.calls[1] as [string, RequestInit])[1].body as string);

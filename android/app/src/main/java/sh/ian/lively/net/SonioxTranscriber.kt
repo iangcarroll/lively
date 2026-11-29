@@ -131,6 +131,7 @@ class SonioxTranscriber(
     }
 
     override fun prewarm() {
+        if ((config.credential as? Credential.Broker)?.provider?.allowsSpare == false) return
         rejectedTemporaryKeys = 0
         connectingRegions.clear()
         (config.credential as? Credential.Broker)?.provider?.startRefreshing()
@@ -285,6 +286,7 @@ class SonioxTranscriber(
 
         json.int("error_code")?.let { code ->
             val text = json.string("error_message") ?: modelString(R.string.soniox_error_value, code) { "Soniox error $code" }
+            if (json.string("error_type") == "temp_api_key_session_expired") return SocketSignal.Retry(text)
             return when (code) {
                 401, 403 -> keyRejected()
                 402 -> SocketSignal.Fail(modelString(R.string.your_soniox_balance_or_budget_is_used_up) { "Your Soniox balance or budget is used up." })

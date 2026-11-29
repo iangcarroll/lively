@@ -25,4 +25,9 @@ input{min-width:0;flex:1;background:var(--bg);border:1px solid var(--rule);color
 @media(max-width:760px){.top,nav,main{padding-inline:20px}.top{height:60px}.split{grid-template-columns:1fr;gap:0}.metrics{padding:14px 0}.metrics>div{padding:0 12px}.metrics strong{font-size:28px}.metrics small{display:block}.panel{padding:18px}main{padding-top:25px}}
 @media(max-width:500px){.metrics{display:block;padding:0 16px}.metrics>div{display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px 0}.metrics>div+div{border-left:0;border-top:1px solid var(--rule)}.metrics strong{grid-row:span 2}.metrics small{grid-column:1}.brand{font-size:22px}.top{gap:10px}.division{padding-left:10px}.entry{align-items:baseline}.entry dd{max-width:62%}svg .day{font-size:17px}svg .value{font-size:16px}}
 @media(prefers-color-scheme:dark){:root{--bg:#0a0a0c;--card:#1c1c20;--ink:#f3f3f8;--muted:#b2b2c1;--rule:#3d3d46;--accent:#abaaff;--bar:#9492f3}}
+
+.experiment{display:grid;gap:18px;margin-top:18px}.experiment>button{justify-self:start}.experiment .audience{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:16px}
+.experiment label,.experiment-action label{display:grid;align-content:end;gap:5px;font-size:14px}.experiment input,.experiment select,.experiment-action select{min-width:0;max-width:100%;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:8px}
+.experiment input[type=number]{width:5rem}.experiment-action{display:flex;gap:12px;align-items:end;margin-top:16px}.experiment-action button{padding:8px 14px}.plan-names{display:block;font-weight:400}
+.panel details{padding:.65rem 0;border-top:1px solid var(--rule)}.panel summary{cursor:pointer}
 `;

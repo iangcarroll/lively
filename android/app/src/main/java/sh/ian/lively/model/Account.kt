@@ -56,7 +56,7 @@ class Account(
     /** The broker's plan for this account changed, so a spare key minted on the old one is stale. */
     var onPlanChange: () -> Unit = {}
 
-    var token: String? = secrets.read(TOKEN_ACCOUNT)
+    var token by mutableStateOf(secrets.read(TOKEN_ACCOUNT))
         private set
     var email by mutableStateOf(if (token == null) null else secrets.read(EMAIL_ACCOUNT))
         private set

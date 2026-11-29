@@ -18,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import sh.ian.lively.model.FreeAllowance
 import sh.ian.lively.model.Account
 import sh.ian.lively.model.ChineseScript
 import sh.ian.lively.model.Language
@@ -48,12 +49,22 @@ class BrokerClientTest {
         MockResponse.Builder().code(code).body(body).apply { headers.forEach { (k, v) -> addHeader(k, v) } }.addHeader("Content-Type", "application/json").build()
 
     private class Identity : SonioxKeyProvider.Identity {
+        override var allowsSpare = true
         override var accountToken: String? = null
         val rejected = mutableListOf<String>()
         override fun accountTokenRejected(token: String) { rejected += token; accountToken = null }
         override var playPurchaseToken: String? = null
         var limitReached = false
-        override fun freeLimitReached() { limitReached = true }
+        var policy: FreeAllowance? = null
+        override fun receivedAllowance(policy: FreeAllowance, token: String?) {
+            assertEquals(accountToken, token)
+            this.policy = policy
+        }
+        override fun freeLimitReached(policy: FreeAllowance?, token: String?) {
+            assertEquals(accountToken, token)
+            this.policy = policy
+            limitReached = true
+        }
     }
 
     /** Like the app's MainScope: one failed fetch doesn't fail its siblings or the test. */
@@ -66,11 +77,14 @@ class BrokerClientTest {
     private val key = """{"api_key":"temp-1","expires_in_seconds":300,"region":"jp","websocket_url":"wss://stt-rt.jp.soniox.com/transcribe-websocket","regions":{"us":"wss://stt-rt.soniox.com/transcribe-websocket","jp":"wss://stt-rt.jp.soniox.com/transcribe-websocket"}}"""
 
     @Test fun keysComeFromTheBrokerWithTheirRegion() = runTest {
-        server.enqueue(json(200, key))
+        val assigned = FreeAllowance(3, 17)
+        server.enqueue(json(200, key.dropLast(1) + ""","allowance":{"signed_out_minutes":3,"signed_in_minutes":17}}"""))
         server.enqueue(json(200, key.replace("temp-1", "temp-2")))
         val identity = Identity().apply { accountToken = "session"; playPurchaseToken = "play-token" }
         val provider = provider(identity)
         val taken = provider.takeKey()
+        assertEquals(assigned, identity.policy)
+        assertFalse(identity.limitReached)
         assertEquals("temp-1", taken.value)
         assertEquals("jp", taken.region)
         assertEquals("wss://stt-rt.jp.soniox.com/transcribe-websocket", taken.websocketURL)
@@ -91,8 +105,17 @@ class BrokerClientTest {
         assertNull(server.takeRequest().headers["Authorization"])
     }
 
+    @Test fun freeListeningOnlyRequestsAKeyOnDemand() = runTest {
+        val provider = provider(Identity().apply { allowsSpare = false })
+        provider.prefetch()
+        provider.startRefreshing()
+        server.enqueue(json(200, key))
+        assertEquals("temp-1", provider.takeKey().value)
+        assertEquals(1, server.requestCount)
+    }
+
     @Test fun aSpentFreeDayOffersPro() = runTest {
-        server.enqueue(json(429, """{"error":"rate_limited","message":"Today's free translation time is used up.","plan":"free"}""", mapOf("Retry-After" to "40000")))
+        server.enqueue(json(429, """{"error":"rate_limited","message":"Today's free translation time is used up.","plan":"free"}""", mapOf("Retry-After" to "30")))
         val identity = Identity()
         try {
             provider(identity).takeKey()
@@ -101,6 +124,22 @@ class BrokerClientTest {
             assertEquals("Today's free translation time is used up.", e.message)
         }
         assertTrue(identity.limitReached)
+    }
+
+    @Test fun listeningDenialCarriesTheAssignedLimitAndReadAloudDoesNotUpsell() = runTest {
+        val policy = FreeAllowance(3, 17, "test")
+        val denial = json(429, """{"message":"Time used","plan":"free","limit_scope":"listening","allowance":{"signed_out_minutes":3,"signed_in_minutes":17,"experiment":"test"}}""")
+        for (token in listOf(null, "account")) {
+            val identity = Identity().apply { accountToken = token }
+            val keys = provider(identity)
+            server.enqueue(denial)
+            assertTrue(runCatching { keys.takeSpeechKey() }.exceptionOrNull() is SocketSetupException)
+            assertFalse(identity.limitReached)
+            server.enqueue(denial)
+            assertTrue(runCatching { keys.takeKey() }.exceptionOrNull() is SocketSetupException)
+            assertTrue(identity.limitReached)
+            assertEquals(policy.minutes(token != null), identity.policy?.minutes(token != null))
+        }
     }
 
     @Test fun aPerMinuteLimitIsRetried() = runTest {

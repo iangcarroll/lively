@@ -13,6 +13,7 @@
 "The translation service didn't answer." = "Le service de traduction n’a pas répondu.";
 "Today's free text translations are used up." = "Les traductions textuelles gratuites du jour sont épuisées.";
 "Today's free translation time is used up." = "Le temps de traduction gratuit du jour est épuisé.";
+"Today's read-aloud time is used up." = "Vous avez utilisé tout votre temps de lecture à voix haute pour aujourd’hui.";
 "Today's text translations are used up." = "Les traductions textuelles du jour sont épuisées.";
 "Today's translation time is used up." = "Le temps de traduction quotidien est épuisé.";
 "Too many codes. Try again later." = "Trop de codes demandés. Réessayez plus tard.";

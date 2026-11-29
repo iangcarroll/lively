@@ -23,8 +23,7 @@ with a Text-to-Speech key for speech-to-speech mode: `usage_type` `tts_rt`, not
 single-use (one connection opens a stream per sentence),
 `max_session_duration_seconds` 120, and `websocket_url`/`regions` pointing at
 `wss://tts-rt[.jp].soniox.com/tts-websocket`. Its keys are counted under a
-separate `tts:` prefix with the same limits, so speaking never uses up
-listening time.
+separate `tts:` prefix with independent daily budgets.
 
 For each request the Worker calls Soniox's
 `POST https://api[.<region>].soniox.com/v1/auth/temporary-api-key` with:
@@ -74,11 +73,13 @@ limits cap what that costs:
 | Variable | Default | Limit |
 |---|---|---|
 | `PER_INSTALL_KEYS_PER_MINUTE` | 6 | keys per install per minute |
-| `PER_INSTALL_MINUTES_PER_DAY` | 60 | listening minutes per install per UTC day |
+| `PER_INSTALL_MINUTES_PER_DAY` | 5 | listening minutes per install per UTC day |
 | `PER_IP_KEYS_PER_MINUTE` | 30 | keys per IP per minute (IPv6 by /64) |
 | `PER_IP_MINUTES_PER_DAY` | 1440 | listening minutes per IP per UTC day (anonymous only) |
 | `PER_USER_KEYS_PER_MINUTE` | 10 | keys per account per minute |
-| `PER_USER_MINUTES_PER_DAY` | 120 | listening minutes per account per UTC day |
+| `PER_USER_MINUTES_PER_DAY` | 30 | listening minutes per account per UTC day |
+| `TTS_INSTALL_MINUTES_PER_DAY` | 60 | read-aloud minutes per free install per UTC day |
+| `TTS_USER_MINUTES_PER_DAY` | 120 | read-aloud minutes per free account per UTC day |
 | `PRO_KEYS_PER_MINUTE` | 10 | keys per Pro subscription or account per minute |
 | `PRO_MINUTES_PER_DAY` | 600 | listening minutes per Pro subscription or account per UTC day |
 | `GLOBAL_KEYS_PER_DAY` | 100000 | keys for everyone per UTC day |
@@ -92,14 +93,38 @@ per-minute limit and the global cap still apply. Its keys carry the account's
 hash as `client_reference_id`. A token that isn't valid gets 401
 `signed_out`; the app then drops it and asks again anonymously.
 
-Listening time is estimated from keys. Keys live 5 minutes, so the app's
-spare key outlasts a few minutes of broker trouble (common on mainland China
-networks), and the app replaces it a minute before it expires, about every
-240 s. Each key counts as 120 s: steady listening is undercounted about 2×,
-but each reconnect, catch-up or handover session on a flaky network also
-takes a key, and those shouldn't use up a day's budget. A client that skips the
-refresh and holds one session open is still bounded, because each key's
-`max_session_duration_seconds` is capped at what's left of the day's budget.
+### Free listening allowances
+
+Hosted live translation grants at most five minutes per UTC day to a signed-out
+installation and 30 minutes to a signed-in account by default. A signed-in
+account shares its budget across devices. Signing in carries that device’s
+anonymous listening into the account’s day. Signed-out listening on the same
+device also counts previous signed-in use. Pro retains its existing fair-use
+budget. Only Lively-funded live listening uses this allowance. On-device translation
+and personal provider keys bypass it. Text requests and spoken readback have
+separate provider limits.
+
+The broker reserves at most `KEY_CHARGE_SECONDS` per single-use free listening
+key and sets the provider's maximum connection duration to the exact grant.
+Concurrent requests share the same daily ledger. The final grant can be
+shorter. Failed mints release the reservation. Closing a connection early can
+leave unused seconds in its grant. Free clients request keys when they start
+listening. Pro clients can continue prewarming and refreshing spare keys.
+
+Clients read `POST /v1/allowance` with their installation ID and optional
+account bearer token. Reading a limit spends no time. The same policy is
+returned on free listening key issuance and daily exhaustion. The app opens the Pro
+paywall on exhaustion and offers sign-in to signed-out users.
+
+The defaults are configured through `PER_INSTALL_MINUTES_PER_DAY` and
+`PER_USER_MINUTES_PER_DAY`. In the staff console open **Paywalls → Daily free
+time**, enter a test name, B's signed-out and signed-in minutes and its traffic
+percentage. A receives the defaults. B receives the entered values. End the
+test to return everyone to the defaults. Starting another run records a new
+cohort. Signed-out assignments use the installation and signed-in assignments
+use the account across devices. **Overview → Daily free time tests** shows
+distinct listeners and how often they reach the cap by run, arm and sign-in
+state. The same aggregates are available in the D1 view `allowance_results`.
 
 To cut off one install or account without a redeploy, add its hash (the
 `client_reference_id` in Soniox's usage logs) to the D1 table:
@@ -204,6 +229,82 @@ and `REVOKE` add the original transaction ID to `revoked_subscriptions`;
 acknowledged and ignored. In App Store Connect, set **App Information › App
 Store Server Notifications** to `https://lively.cautela.hk/v1/appstore/notifications`,
 Version 2, for both Production and Sandbox.
+
+### Paywall experiments
+
+Lively owns offering delivery, random assignment, aggregate analytics, and the
+staff controls. StoreKit and Play Billing supply localized prices, eligibility,
+checkout and restoration. RevenueCat's [experiments](https://www.revenuecat.com/docs/tools/experiments-v1),
+[offer eligibility](https://www.revenuecat.com/docs/tools/paywalls/creating-paywalls/supporting-offers)
+and [targeting](https://www.revenuecat.com/docs/tools/targeting) informed the design.
+
+**Store setup.** Keep the existing yearly and monthly products. Add
+`hk.cautela.lively.pro.yearly_trial` and `hk.cautela.lively.pro.weekly` at the
+same entitlement level in the existing Apple subscription group. Attach a
+single free week to the separate yearly trial product. Configure the equivalent
+Play subscriptions under the `sh.ian.lively.pro.` prefix with a `free-week`
+acquisition offer. Confirm the renewable base prices in each storefront.
+The local US example uses $39.99 yearly, $4.99 monthly and $2.99 weekly.
+
+**Notifications.** Keep the Apple production Server Notifications V2 URL at
+`/v1/appstore/notifications`. Configure Play real-time developer notifications
+with an authenticated Pub/Sub push to `https://lively.cautela.hk/v1/play/notifications`.
+Use that exact URL for the OIDC audience and set the broker's `PLAY_PUSH_EMAIL`
+to the dedicated push service account. The existing Play API identity needs
+access to subscription and order details. Test purchases are excluded from
+monetary results. Verify delivery before enabling Android enrollment.
+Set the broker's `PAYWALL_PLAY_PRODUCTION_BUILDS` to the comma-separated version
+codes distributed on the Play production track. Add a version when it reaches
+production. Internal-only versions cannot enroll new participants. Returning
+participants keep their offering across version updates. Debug builds use the default paywall.
+On a production build, Google first identifies a license tester when verifying
+a test purchase. From then on the broker excludes the installation from every
+experiment report and from further assignments.
+[Google Play notifications](https://developer.android.com/google/play/billing/rtdn-reference)
+and [Pub/Sub authentication](https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions).
+
+**Operating a run.** Apply the D1 migration and deploy both Workers. Set
+`STAFF_PAYWALL_MANAGER_IDS` on the staff Worker to authorized Cloudflare
+Access subject UUIDs. Managers open **Paywalls** to create a paused run,
+choose three ordered offerings and weights, select a platform or placement,
+and optionally target a verified iOS Apple Ads keyword ID. The initial
+`plans-v1` run starts paused with equal weights. Start enrolls new eligible
+installs. Pause preserves existing assignments. Roll out serves the selected
+offering to the matching audience. End removes the rule from delivery.
+Create a new run to change a hypothesis, including its weights or products.
+
+**Delivery.** Both apps request an offering at the point of display. New
+experiments enroll when all four supported SKUs are available and the store
+confirms trial eligibility. Returning participants keep their assignment
+while the experiment runs or is paused. If eligibility changes, the store
+price and checkout text reflect the current offer. The default is the original
+yearly/monthly paywall when configuration or products are unavailable.
+A live assignment takes precedence over new targeting matches. Among new
+matches, keyword rules take priority, then placement, platform and recency.
+The client sends the assignment reference to the store at checkout. Verified
+transactions join back to that run even after it ends.
+
+**Reading results.** Analysts use **Overview** to compare assignments, unique
+views and checkout starts, trial starts, trial conversions, paid conversion
+and gross receipts per mature install in the original currency. View and
+checkout signals are best effort. Assignment reserves an offering. Follow-up
+starts when the client confirms receipt, displays the offer, or starts checkout.
+A store-verified order with that assignment reference can also confirm delivery.
+An unanswered reservation stays out of reports. The paid denominator includes
+every confirmed assignment with 14 days of follow-up. Store orders count once, including renewals
+within that window. Refunds, store fees and taxes are not deducted from gross.
+Keyword segments use the Apple Ads keyword and match type, including attribution
+arriving later. Apple does not expose the organic search query. The descriptive
+paid leader uses nonoverlapping 99% Wilson intervals across all three variants.
+Use one planned decision date and consider the revenue tradeoff before rollout.
+The keyword summary also shows the highest observed 14-day gross per mature install
+within each store currency, counting nonpayers in the denominator. It withholds
+a revenue ranking for missing arms, ties or mixed receipt currencies. This is a
+point estimate. Per-keyword comparisons are exploratory. The 60-day follow-up counts distinct
+installs with repeat charges, renewal turned off, billing issues, refunds and
+expiration. These are events observed during follow-up, including customers
+who later recovered. Gross per mature install includes all verified charges
+within 60 days in each currency.
 
 ### Google Play subscriptions
 

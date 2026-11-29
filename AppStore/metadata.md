@@ -48,7 +48,7 @@ YOUR LANGUAGES, YOUR CONVERSATION
 Choose from the app's supported language pairs, including English, Chinese, Japanese, Spanish, French, German, and more. Online and offline language availability can differ.
 
 START WITHOUT AN ACCOUNT
-The default online engine works without a personal API key or account. Get up to one hour of translation a day free, or two hours when you sign in. Lively Pro raises the daily allowance to up to 10 hours. No ads or cross-app tracking.
+The default online engine works without a personal API key or account. Each day includes free live translation. Sign in for more time. Your current allowance is shown in Lively. Lively Pro raises the daily allowance to up to 10 hours. No ads or cross-app tracking.
 
 Lively Pro is an optional auto-renewing subscription. Payment is charged to your Apple Account. It renews unless cancelled at least 24 hours before the end of the current period. Manage or cancel in your Apple Account's Subscriptions.
 
@@ -92,7 +92,7 @@ The product IDs must match `Pro.productIDs` in the app and `APP_STORE_PRODUCT_ID
 - Data types (all declared linked; none used for tracking):
   - Email Address — app functionality; optional account authentication.
   - User ID — app functionality; optional account and provider credentials.
-  - Product Interaction — app functionality and analytics. Translation usage counters and daily foreground session statistics.
+  - Product Interaction — app functionality and analytics. Translation usage counters, daily foreground session statistics, Pro offer impressions and checkout starts.
   - Device ID — app functionality, analytics and developer advertising or marketing. Used for abuse prevention, active installation counts and Apple Ads conversions.
   - Audio Data — app functionality and other purposes; provider processing and possible model training.
   - Other User Content — app functionality and other purposes; translation text and possible model training.

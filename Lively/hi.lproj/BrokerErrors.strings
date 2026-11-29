@@ -13,6 +13,7 @@
 "The translation service didn't answer." = "अनुवाद सेवा ने उत्तर नहीं दिया।";
 "Today's free text translations are used up." = "आज की मुफ्त टेक्स्ट अनुवाद सीमा पूरी हो गई है।";
 "Today's free translation time is used up." = "आज का मुफ़्त अनुवाद समय समाप्त हो गया है।";
+"Today's read-aloud time is used up." = "आज के लिए बोलकर पढ़ने का समय समाप्त हो गया है।";
 "Today's text translations are used up." = "आज के टेक्स्ट अनुवाद पूरी हो गए हैं।";
 "Today's translation time is used up." = "आज का अनुवाद समय समाप्त हो गया है।";
 "Too many codes. Try again later." = "बहुत सारे कोड। बाद में पुनः प्रयास करें।";

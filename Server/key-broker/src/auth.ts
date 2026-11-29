@@ -182,6 +182,7 @@ export async function deleteAccount(request: Request, env: Env, now: number): Pr
   if (auth.state !== "signed_in") return unauthorized();
   await revokeAppleGrant(env, now, auth.user.id);
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM allowance_cohorts WHERE tier='signed-in' AND subject=?").bind(await hash("user:" + auth.user.id)),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(auth.user.id),
     env.DB.prepare("DELETE FROM login_codes WHERE email = ?").bind(auth.user.email),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(auth.user.id),

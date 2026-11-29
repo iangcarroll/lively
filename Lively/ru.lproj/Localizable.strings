@@ -96,7 +96,6 @@
 "Deleting voice files…" = "Удаление голосовых файлов…";
 "Detected when they speak" = "Определяется по речи";
 "Done" = "Готово";
-"Double the hour you get without an account." = "Войдите, чтобы получать два бесплатных часа в день вместо одного.";
 "Download" = "Скачать";
 "Download languages" = "Скачать языки";
 "Download needed" = "Требуется загрузка";
@@ -128,9 +127,6 @@
 "Fix what was heard" = "Исправить распознанное";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "Учитывает уровень шума в помещении и слышит только тех, кто говорит заметно громче фона.";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "Для работы офлайн загрузите голоса в библиотеке офлайн-голосов и выберите «Загруженные голоса» в режиме Speech-to-Speech. Выберите язык собеседника перед разговором. Системные загрузки могут продолжаться после отмены подготовки.";
-"Free gives you an hour a day, or two when you're signed in." = "Бесплатная версия даёт 1 час в день, или 2 часа при входе в аккаунт.";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "Бесплатный перевод будет доступен завтра. Lively Pro даёт 10 часов в день.";
-"Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro." = "Бесплатный перевод будет доступен завтра. Войдите в аккаунт, чтобы получить ещё час сегодня, или получите 10 часов в день с Pro.";
 "Get 10 hours a day" = "Получить 10 часов в день";
 "Get Started" = "Начать";
 "Handshake timed out" = "Тайм-аут рукопожатия";
@@ -208,7 +204,6 @@
 "Only the people right by the phone. For loud places like restaurants and stations." = "Только люди рядом с телефоном. Подходит для шумных мест, таких как рестораны и вокзалы.";
 "Open Settings" = "Открыть настройки";
 "Open in Maps" = "Открыть в картах";
-"Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day." = "Необязательно, занимает несколько секунд. Вход в аккаунт удваивает бесплатное время перевода до двух часов в день.";
 "Original transcript unavailable" = "Оригинальная расшифровка недоступна";
 "Original voice needs internet; translations stay visible." = "Для оригинального голоса нужен интернет; переводы остаются видимыми.";
 "Original voice · online" = "Оригинальный голос · онлайн";
@@ -265,7 +260,6 @@
 "Sets your language and the local language when you arrive in another country. Lively uses your approximate location only to look up the country." = "Устанавливает ваш язык и местный язык при прибытии в другую страну. Lively использует ваше примерное местоположение только для определения страны.";
 "Settings" = "Настройки";
 "Sign Out" = "Выйти";
-"Sign in for another free hour" = "Войдите, чтобы получить ещё час бесплатно";
 "Sign in on each one; your allowance comes along." = "Войдите в каждый аккаунт; ваш лимит будет сохранён.";
 "Sign in to Lively" = "Войти в Lively";
 "Sign out of Lively?" = "Выйти из Lively?";
@@ -334,7 +328,6 @@
 "Transcription error" = "Ошибка транскрипции";
 "Translate" = "Перевести";
 "Translate a photo" = "Перевести фото";
-"Translate for hours, every day." = "Переводите часами каждый день.";
 "Translate your audio and text via the [Lively Cloud](%@)." = "Переводите аудио и текст через [Lively Cloud](%@).";
 "Translated to %@" = "Переведено на %@";
 "Translation did not finish. Tap to retry." = "Перевод не завершён. Нажмите, чтобы повторить.";
@@ -344,8 +337,6 @@
 "Translations into %@ play through your current audio output. Listening pauses during speaker playback." = "Переводы на %@ воспроизводятся через текущее аудиоустройство вывода. Прослушивание приостанавливается во время воспроизведения речи.";
 "Translations play through your current audio output. Listening pauses during speaker playback." = "Переводы воспроизводятся через текущее аудиоустройство вывода. Прослушивание приостанавливается во время воспроизведения через динамик.";
 "Try again" = "Попробовать снова";
-"Two free hours a day instead of one" = "Два бесплатных часа в день вместо одного";
-"Two hours a day, free" = "Два часа в день бесплатно";
 "Type to translate" = "Введите текст для перевода";
 "Unavailable on this device" = "Недоступно на этом устройстве";
 "Up to 10 hours of translation a day." = "До 10 часов перевода в день.";
@@ -393,3 +384,13 @@
 "or" = "или";
 "pickup.close" = "Ближний диапазон";
 "year" = "год";
+"Weekly" = "На неделю";
+"week" = "неделю";
+"7 days free" = "7 дней бесплатно";
+"First 7 days free." = "Первые 7 дней бесплатно.";
+"Start free trial" = "Начать пробный период";
+"Daily free translation time" = "Бесплатное время перевода в день";
+"Sign in for more free time" = "Войдите, чтобы получить больше бесплатного времени";
+"%lld min signed out · %lld min signed in" = "%lld мин без входа · %lld мин после входа";
+"%lld min of free time a day" = "%lld мин бесплатно в день";
+"Lively Cloud includes %lld min of free live translation per day." = "В Lively Cloud вам доступно %lld мин бесплатного перевода в реальном времени в день.";

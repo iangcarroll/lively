@@ -3,7 +3,7 @@ import { overLimit } from "./auth";
 import { error, hash, json, networkOf, nowSeconds, type Env } from "./broker";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const attributionHash = (id: string) => hash("apple-ads-install:" + id.toLowerCase());
+export const attributionHash = (id: string) => hash("apple-ads-install:" + id.toLowerCase());
 
 async function readToken(request: Request): Promise<string | undefined> {
   const reader = request.body?.getReader();
@@ -80,7 +80,13 @@ export async function recordAppleAdsPurchase(t: SignedTransaction, env: Env): Pr
   if (t.environment !== "Production" || t.type !== "Auto-Renewable Subscription" ||
       t.inAppOwnershipType !== "PURCHASED" || t.revocationDate || !t.appAccountToken || !UUID.test(t.appAccountToken) ||
       !t.transactionId || !t.originalTransactionId || !validID(t.purchaseDate)) return;
-  const initialInstall = t.transactionId === t.originalTransactionId ? await attributionHash(t.appAccountToken) : null;
+  // Experimental checkouts carry a per-cohort reference. Continue counting
+  // them in the original Apple Ads install and first-payment reports too.
+  let initialInstall = null;
+  if (t.transactionId === t.originalTransactionId) {
+    initialInstall = await env.DB.prepare("SELECT install_hash FROM paywall_cohort WHERE reference=? AND platform IN ('ios','macos')")
+      .bind(t.appAccountToken.toLowerCase()).first<string>("install_hash") ?? await attributionHash(t.appAccountToken);
+  }
   const paidAt = validID(t.price) ? nowSeconds(t.purchaseDate) : null;
   if (!initialInstall && paidAt === null) return;
   await env.DB.prepare(

@@ -12,9 +12,9 @@ import StoreKit
 final class Pro {
     static let shared = Pro()
 
-    /// The subscription group's products, shortest first. They must match the
+    /// The subscription group's supported products. They must match the
     /// broker's `APP_STORE_PRODUCT_IDS`.
-    static let productIDs = ["hk.cautela.lively.pro.monthly", "hk.cautela.lively.pro.yearly"]
+    static let productIDs = Paywall.catalog.map { Paywall.prefix + $0 }
 
     /// The active subscription, if there is one.
     private(set) var subscription: StoreKit.Transaction?
@@ -23,6 +23,40 @@ final class Pro {
     /// Set when a free day's allowance runs out, so the app can offer Pro.
     var freeLimitReached = false
 
+    private var allowance: FreeAllowance?
+    private var allowanceToken: String?
+    private var currentAllowance: FreeAllowance? {
+        if Self.isDemo { return .preview }
+        return allowanceToken == Account.shared?.token ? allowance : nil
+    }
+
+    var allowanceDetail: String {
+        currentAllowance?.detail ?? String(localized: "Daily free translation time")
+    }
+
+    var paywallAllowance: String {
+        let signedIn = Self.isDemo ? Account.shared?.isSignedIn == true : Account.shared?.token != nil
+        return FreeAllowance.paywallText(for: currentAllowance, signedIn: signedIn)
+    }
+
+    func reachedListeningLimit(_ policy: FreeAllowance?, token: String?) {
+        guard Account.shared?.token == token else { return }
+        if let policy { receivedAllowance(policy, token: token) }
+        freeLimitReached = true
+    }
+
+    func receivedAllowance(_ policy: FreeAllowance, token: String?) {
+        guard token == Account.shared?.token else { return }
+        allowance = policy
+        allowanceToken = token
+    }
+
+    func refreshAllowance() async {
+        guard !Self.isDemo else { return }
+        let token = Account.shared?.token
+        if let updated = await FreeAllowance.fetch(token: token) { receivedAllowance(updated, token: token) }
+    }
+
     /// One way to pay, as the store shows it.
     struct Offer: Identifiable {
         let id: String
@@ -30,17 +64,17 @@ final class Pro {
         let price: String
         let period: String
         /// What the yearly plan saves against twelve months, e.g. "Save 33%".
-        let badge: String?
+        var badge: String?
         let product: Product?
+        var freeWeek = false
     }
 
     enum StoreState {
         case loading
-        case ready([Offer])
+        case ready([Offer], reference: UUID?)
         case unavailable(String)
     }
 
-    private(set) var store = StoreState.loading
     /// A demo-mode purchase, so screenshots can show the subscribed state.
     private var demoSubscribed = false
 
@@ -86,19 +120,38 @@ final class Pro {
     }
 
     /// Reads the plans and their prices from the App Store.
-    func loadOffers() async {
+    func loadOffers(placement: String) async -> StoreState {
+        var assignment = Paywall.control
+        let catalog: [Offer]
         if Self.isDemo {
-            store = .ready(Self.demoOffers)
-            return
+            catalog = Self.demoOffers.map { original in
+                var offer = original
+                if UserDefaults.standard.bool(forKey: "LivelyTrialUsed") { offer.freeWeek = false }
+                return offer
+            }
+            let preview = UserDefaults.standard.string(forKey: "LivelyPaywall")
+            let plans = preview == "C" ? ["yearly_trial", "weekly"] : ["yearly_trial", "monthly"]
+            if preview == "B" || preview == "C" { assignment = Paywall(experiment: "plans-v1", plans: plans) }
+        } else {
+            do {
+                catalog = await Self.offers(try await Product.products(for: Self.productIDs))
+            } catch {
+                return .unavailable(String(localized: "Couldn't reach the App Store. Check your connection and try again."))
+            }
+            if catalog.count == Self.productIDs.count, !isPro,
+               case .verified(let app) = try? await AppTransaction.shared, app.environment == .production,
+               let data = await Paywall.request("assign", placement: placement, eligible: catalog.contains(where: \.freeWeek),
+                                                    currency: catalog.first?.product?.priceFormatStyle.currencyCode),
+               let remote = try? JSONDecoder().decode(Paywall.self, from: data) { assignment = remote }
         }
-        do {
-            let products = try await Product.products(for: Self.productIDs)
-            store = products.isEmpty
-                ? .unavailable(String(localized: "Lively Pro isn't available from the App Store on this device yet."))
-                : .ready(Self.offers(products))
-        } catch {
-            store = .unavailable(String(localized: "Couldn't reach the App Store. Check your connection and try again."))
+        let (offers, enrolled) = assignment.resolve(catalog)
+        let reference = enrolled && !Self.isDemo ? assignment.reference : nil
+        if let reference {
+            Task { _ = await Paywall.request("received", placement: placement, reference: reference) }
         }
+        return offers.isEmpty
+            ? .unavailable(String(localized: "Lively Pro isn't available from the App Store on this device yet."))
+            : .ready(offers, reference: reference)
     }
 
     /// Records a finished purchase. In demo mode, which has no store, any
@@ -119,22 +172,30 @@ final class Pro {
         await refresh()
     }
 
-    /// Yearly first, which is also the plan that starts selected.
-    static func offers(_ products: [Product]) -> [Offer] {
-        let monthly = products.first { $0.subscription?.subscriptionPeriod.unit == .month }?.price
-        return products
-            .sorted { ($0.subscription?.subscriptionPeriod.unit == .year ? 0 : 1) < ($1.subscription?.subscriptionPeriod.unit == .year ? 0 : 1) }
-            .map { product in
-                let yearly = product.subscription?.subscriptionPeriod.unit == .year
-                return Offer(
-                    id: product.id,
-                    title: yearly ? String(localized: "Yearly") : String(localized: "Monthly"),
-                    price: product.displayPrice,
-                    period: yearly ? String(localized: "year") : String(localized: "month"),
-                    badge: yearly ? monthly.flatMap { savingBadge(yearly: product.price, monthly: $0) } : nil,
-                    product: product
-                )
+    static func offers(_ products: [Product]) async -> [Offer] {
+        let monthly = products.first { $0.id == Paywall.prefix + "monthly" }?.price
+        var offers: [Offer] = []
+        for product in products {
+            guard let subscription = product.subscription, subscription.subscriptionPeriod.value == 1 else { continue }
+            let title: String, period: String
+            switch subscription.subscriptionPeriod.unit {
+            case .year: title = String(localized: "Yearly"); period = String(localized: "year")
+            case .month: title = String(localized: "Monthly"); period = String(localized: "month")
+            case .week: title = String(localized: "Weekly"); period = String(localized: "week")
+            default: continue
             }
+            var trial = false
+            if let intro = subscription.introductoryOffer, await subscription.isEligibleForIntroOffer {
+                guard product.id == Paywall.prefix + "yearly_trial", intro.paymentMode == .freeTrial,
+                      intro.periodCount == 1, (intro.period.unit == .week && intro.period.value == 1 ||
+                        intro.period.unit == .day && intro.period.value == 7) else { continue }
+                trial = true
+            }
+            offers.append(Offer(id: product.id, title: title, price: product.displayPrice, period: period,
+                                badge: product.id == Paywall.prefix + "yearly" ? monthly.flatMap { savingBadge(yearly: product.price, monthly: $0) } : nil,
+                                product: product, freeWeek: trial))
+        }
+        return offers
     }
 
     /// What a year costs less than twelve months, rounded down so it never
@@ -161,5 +222,7 @@ final class Pro {
     private static let demoOffers = [
         Offer(id: "hk.cautela.lively.pro.yearly", title: String(localized: "Yearly"), price: "$39.99", period: String(localized: "year"), badge: String(localized: "Save 33%"), product: nil),
         Offer(id: "hk.cautela.lively.pro.monthly", title: String(localized: "Monthly"), price: "$4.99", period: String(localized: "month"), badge: nil, product: nil),
+        Offer(id: Paywall.prefix + "yearly_trial", title: String(localized: "Yearly"), price: "$39.99", period: String(localized: "year"), badge: nil, product: nil, freeWeek: true),
+        Offer(id: Paywall.prefix + "weekly", title: String(localized: "Weekly"), price: "$2.99", period: String(localized: "week"), badge: nil, product: nil),
     ]
 }

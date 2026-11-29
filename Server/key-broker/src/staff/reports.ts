@@ -1,4 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
+import type { AllowanceResult } from "../allowances";
+import { paywallReport, type PaywallRow } from "./paywalls";
 import { DAY_MS, type Platform } from "../app-usage";
 import type { Env } from "../broker";
 import { referenceHash, type Store } from "./observations";
@@ -31,6 +33,9 @@ export interface Usage {
 }
 
 export interface Overview {
+  allowances: AllowanceResult[];
+  paywalls: PaywallRow[];
+  paywallFollowUp: PaywallRow[];
   usage: Usage;
   accounts: number;
   grants: number;
@@ -78,6 +83,9 @@ export class StaffReports extends WorkerEntrypoint<Env> {
     const usageCounts = new Map(usageDays.results.map(row => [isoDay(Number(row.day) * DAY_MS), Number(row.count)]));
     const { dau, wau, mau } = active.results[0];
     return {
+      allowances: (await db.prepare("SELECT * FROM allowance_results ORDER BY experiment,tier,arm").all<AllowanceResult>()).results,
+      paywalls: await paywallReport(db, now),
+      paywallFollowUp: await paywallReport(db, now, 60),
       usage: {
         dau: Number(dau), wau: Number(wau), mau: Number(mau),
         days: days.map(({ day }) => ({ day, count: usageCounts.get(day) ?? 0 })),

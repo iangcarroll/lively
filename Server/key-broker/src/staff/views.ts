@@ -1,7 +1,9 @@
+import { planTitles } from "../offerings";
+import { paidLeader, revenueLeader, type PaywallRow } from "./paywalls";
 import type { Account, Observation, Overview, Usage } from "./reports";
 
-export type Section = "overview" | "users" | "subscriptions" | "bids";
-export interface Access { analyst: boolean; support: boolean; adsManager: boolean }
+export type Section = "overview" | "users" | "subscriptions" | "bids" | "paywalls";
+export interface Access { analyst: boolean; support: boolean; adsManager: boolean; paywallManager?: boolean }
 
 export function escape(value: string | number) {
   return String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
@@ -12,10 +14,10 @@ const date = (ms: number, year = true) => new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC", month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}),
 }).format(ms);
 const storeName = (store: Observation["store"]) => store === "apple" ? "App Store" : "Google Play";
-const labels: Record<Section, string> = { overview: "Overview", users: "Users", subscriptions: "Subscriptions", bids: "Apple Ads" };
+const labels: Record<Section, string> = { overview: "Overview", users: "Users", subscriptions: "Subscriptions", bids: "Apple Ads", paywalls: "Paywalls" };
 
 export function page(section: Section, access: Access, content: string) {
-  const links = (Object.keys(labels) as Section[]).filter(k => k === "bids" ? access.adsManager : k === "overview" ? access.analyst : access.support)
+  const links = (Object.keys(labels) as Section[]).filter(k => k === "paywalls" ? access.paywallManager : k === "bids" ? access.adsManager : k === "overview" ? access.analyst : access.support)
     .map(k => `<a href="/${k}"${section === k ? ' aria-current="page"' : ""}>${labels[k]}</a>`).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${labels[section]} · Lively staff</title><link rel="stylesheet" href="/console.css"></head>
@@ -71,6 +73,46 @@ function appUsage(data: Usage) {
     : '<p class="empty">No app activity received in the last 30 days.</p>'}</section>`;
 }
 
+function paywallPanel(rows: PaywallRow[], followUp: PaywallRow[]) {
+  const runs = [...new Set(rows.map(row => row.experiment))];
+  return runs.length ? runs.map(id => paywallResults(id, rows.filter(row => row.experiment === id), followUp.filter(row => row.experiment === id))).join("") : paywallResults("plans-v1", [], []);
+}
+
+function paywallResults(id: string, rows: PaywallRow[], followUp: PaywallRow[]) {
+  const groups = new Map<string, PaywallRow[]>();
+  for (const row of rows) {
+    if (!groups.has(row.segment)) groups.set(row.segment, []);
+    groups.get(row.segment)!.push(row);
+  }
+  const table = (group: PaywallRow[]) => {
+    const leader = paidLeader(group);
+    return `<p>${leader ? "Paid conversion leader · " + leader : "No clear paid conversion leader yet."}</p>
+      <div class="scroll"><table><thead><tr><th>Variant</th><th>Assigned</th><th>Viewed</th><th>Checkout</th><th>Trial starts</th><th>Trial to paid</th><th>Paid / mature</th><th>Paid rate</th><th>14-day gross</th><th>Gross / mature install</th></tr></thead><tbody>${group.map(r =>
+        `<tr><th>${r.variant}<small class="plan-names">${escape((JSON.parse(r.plans) as string[]).map(plan => planTitles[plan]).join(" + "))}</small></th><td>${number(r.enrolled)}</td><td>${number(r.views)}</td><td>${number(r.checkouts)}</td><td>${number(r.trials)}</td><td>${r.convertedTrials} / ${r.matureTrials}</td>
+        <td>${r.paid} / ${r.mature}</td><td>${r.mature ? (100*r.paid/r.mature).toFixed(1) + "%" : "—"}</td>
+        <td>${Object.entries(r.gross).map(([ccy, amt]) => escape(ccy) + " " + number(amt)).join("<br>") || "—"}</td><td>${Object.entries(r.gross).map(([ccy, amt]) => escape(ccy) + " " + (amt / r.mature).toFixed(2)).join("<br>") || "—"}</td></tr>`).join("")}</tbody></table></div>`;
+  };
+  const keywordLeaders = Array.from(groups).flatMap(([name, group]) => {
+    const currency = name.match(/ · ([A-Z]{3})$/)?.[1];
+    if (!currency || !name.startsWith("Apple Ads · ")) return [];
+    return [`<tr><th>${escape(name.slice(12,-6))}</th><td>${escape(currency)}</td><td>${number(group.reduce((n,r) => n + r.mature, 0))}</td>
+      <td>${paidLeader(group) ?? "—"}</td><td>${revenueLeader(group,currency) ?? "—"}</td></tr>`];
+  });
+  const retention = (group: PaywallRow[]) => group.length ? `<div class="scroll"><table><thead><tr><th>Variant</th><th>Mature installs</th><th>Paid</th><th>Paid twice</th><th>Auto-renew off</th><th>Billing issue</th><th>Refund</th><th>Expired</th><th>60-day gross / install</th></tr></thead><tbody>${group.map(r =>
+    `<tr><th>${r.variant}</th><td>${r.mature}</td><td>${r.paid}</td><td>${r.repeatPayers}</td><td>${r.canceled}</td><td>${r.billing}</td><td>${r.refund}</td><td>${r.expired}</td><td>${Object.entries(r.gross).map(([ccy,amt]) =>
+      escape(ccy) + " " + (amt/r.mature).toFixed(2)).join("<br>") || "—"}</td></tr>`).join("")}</tbody></table></div>`
+    : '<p class="empty">No cohort has reached 60 days.</p>';
+  return `<section class="panel"><h2>Paywall experiment · ${escape(id)}</h2>
+
+    ${!rows.length ? '<p class="empty">No installations enrolled yet.</p>' :
+      `${table(groups.get("All installs") ?? [])}
+      <details><summary>60-day follow-up</summary>${retention(followUp.filter(r => r.segment==="All installs"))}</details>
+      <small>Each install counts once. Paid rate uses the first 14 days of cohorts enrolled at least 14 days ago. Gross includes verified charges before fees and refunds, in the original currency.</small>
+      ${keywordLeaders.length ? `<h3>Leaders by Apple Ads keyword</h3><div class="scroll"><table><thead><tr><th>Keyword</th><th>Store currency</th><th>Mature installs</th><th>Paid leader</th><th>Highest observed gross / install</th></tr></thead><tbody>${keywordLeaders.join("")}</tbody></table></div>` : ""}
+      ${Array.from(groups, ([name, group]) => name === "All installs" ? "" : `<details><summary>${escape(name)}</summary>${table(group)}<h3>60-day follow-up</h3>${retention(followUp.filter(r => r.segment===name))}</details>`).join("")}
+      <small>Keyword comparisons use Apple Ads attribution. A lead requires separation of all three variants’ 99% intervals at this snapshot. Keyword results are exploratory.</small>`}</section>`;
+}
+
 export function overviewPage(access: Access, data: Overview) {
   const total = data.stores.reduce((n, s) => n + s.count, 0);
   const recent = data.days.reduce((n, d) => n + d.count, 0);
@@ -82,6 +124,12 @@ export function overviewPage(access: Access, data: Overview) {
     : '<p class="empty">No attributed installs in this period.</p>';
   return page("overview", access, `<p class="intro">App usage, account growth and store activity <span>·</span> ${date(data.now)} UTC</p>
     ${appUsage(data.usage)}
+    ${data.allowances?.length ? `<section class="panel"><h2>Daily free time tests</h2><div class="scroll"><table>
+      <thead><tr><th>Test</th><th>Variant</th><th>Sign-in state</th><th>Daily minutes</th><th>Listeners</th><th>Reached limit</th><th>Limit rate</th></tr></thead>
+      <tbody>${data.allowances.map(r => `<tr><th>${escape(r.experiment)}</th><td>${escape(r.arm)}</td><td>${escape(r.tier)}</td><td>${r.minutes}</td>
+      <td>${number(r.listeners)}</td><td>${number(r.reached_limit)}</td><td>${(100*r.reached_limit/r.listeners).toFixed(1)}%</td></tr>`).join("")}</tbody>
+      </table></div><small>Each installation or signed-in account counts once per test, starting with a listening request.</small></section>` : ""}
+    ${paywallPanel(data.paywalls ?? [], data.paywallFollowUp ?? [])}
     <section class="metrics" aria-label="Summary">
     ${metric("Registered users", data.accounts, "Current Lively accounts")}
     ${metric("Recorded subscriptions", total, "Production store records on file")}

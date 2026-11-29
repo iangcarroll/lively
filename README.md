@@ -342,7 +342,9 @@ broker at `https://lively.cautela.hk` (see
 [Server/key-broker](Server/key-broker/README.md)). For Voxtral, add a Mistral
 key in Settings.
 
-Signing in is optional and doubles the free hour a day: Sign in with Apple
+Signing in is optional. Hosted live translation defaults to five free minutes a day
+per installation and 30 per signed-in account. The broker returns the assigned
+allowance and can test different limits. Sign in with Apple
 (`Views/AccountView.swift`; Sign in with Google on Android) or a code sent by
 email. The broker checks the token and opens the account; see
 [Server/key-broker](Server/key-broker/README.md#sign-in). When a signed-out
@@ -357,11 +359,14 @@ StoreKit Configuration. The broker doesn't accept those local test
 transactions, so this exercises only the UI. Use a TestFlight build with a
 Sandbox account for the full flow.
 
-The Pro screen draws its own plans rather than StoreKit's subscription view:
-yearly first and selected, with what it saves against twelve months, and both
-plans and Subscribe in view without scrolling. When a free day runs out, the
+The Pro screen uses store-localized prices and a backend-selected pair of
+plans. The first plan starts selected. The initial experiment compares yearly
+plus monthly, a seven-day yearly trial plus monthly, and that trial plus weekly.
+The broker owns enrollment, verified outcomes, and keyword reporting.
+See [Paywall experiments](Server/key-broker/README.md#paywall-experiments).
+When a free day runs out, the
 same screen opens in place of an alert, and offers sign-in as the free way to
-another hour to anyone signed out. After a couple of conversations of four
+more free time to anyone signed out. After a couple of conversations of four
 translated turns or more, the app asks once for an App Store review
 (`Model/ReviewPrompt.swift`).
 
@@ -491,12 +496,12 @@ broker, a Cloudflare Worker in `Server/key-broker/`:
 2. `SonioxKeyProvider` posts it to the broker's `/v1/soniox/key`. The broker
    checks its rate limits and denylist, then calls Soniox's
    `POST /v1/auth/temporary-api-key` with the real key and returns a
-   single-use key that expires in 60 s, with its region's WebSocket URL.
+   single-use key and its region's WebSocket URL.
 3. The paired or Automatic Soniox adapter takes a key for each connection and
    opens the WebSocket to that URL directly. Audio never goes through the broker.
-4. While listening, the provider keeps one spare key and replaces it about
-   every 50 s, so a reconnect on a flaky network doesn't wait on the broker.
-   Taking the spare starts fetching the next one.
+4. Free sessions request a key when listening starts. The broker caps the
+   connection at the time it reserved. Pro sessions keep one spare key for
+   reconnects and refresh it before its five-minute validity expires.
 5. Soniox rejects an expired or reused temporary key with `error_code` 401 in
    its first message. The transcriber then reconnects with a fresh key. After 3
    rejections in a row it gives up and says so, instead of blaming a key in

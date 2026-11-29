@@ -13,6 +13,7 @@
 "The translation service didn't answer." = "De vertaaldienst heeft niet geantwoord.";
 "Today's free text translations are used up." = "Het dagelijkse quota voor gratis tekstvertalingen is opgebruikt.";
 "Today's free translation time is used up." = "De gratis vertaaltijd van vandaag is opgebruikt.";
+"Today's read-aloud time is used up." = "De voorleestijd voor vandaag is op.";
 "Today's text translations are used up." = "Het dagelijkse quota voor tekstvertalingen is opgebruikt.";
 "Today's translation time is used up." = "De dagelijkse vertaaltijd is opgebruikt.";
 "Too many codes. Try again later." = "Te veel codes. Probeer het later opnieuw.";

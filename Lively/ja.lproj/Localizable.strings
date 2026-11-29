@@ -96,7 +96,6 @@
 "Deleting voice files…" = "音声ファイルを削除しています…";
 "Detected when they speak" = "相手が話すと自動で判別します";
 "Done" = "完了";
-"Double the hour you get without an account." = "サインインすると、無料の利用時間が1日1時間から2時間になります。";
 "Download" = "ダウンロード";
 "Download languages" = "言語をダウンロード";
 "Download needed" = "ダウンロードが必要";
@@ -128,9 +127,6 @@
 "Fix what was heard" = "聞き取れた内容を修正";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "周囲の音量に応じて、背景音より明らかに大きな声のみを拾います。";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "オフライン音声を使用するには、[オフライン音声ライブラリ]で音声をダウンロードし、[音声から音声]で[ダウンロード済み音声]を選択してください。会話前に話者の言語を設定してください。準備のキャンセル後もシステムによるダウンロードが続く場合があります。";
-"Free gives you an hour a day, or two when you're signed in." = "無料プランでは1日1時間（サインイン時は2時間）ご利用いただけます。";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "無料翻訳は明日利用可能になります。Lively Proなら1日10時間ご利用いただけます。";
-"Free translation is back tomorrow. Sign in for another hour today, or get 10 hours a day with Pro." = "無料翻訳は明日利用可能になります。今日はサインインしてさらに1時間、またはProプランで1日10時間ご利用ください。";
 "Get 10 hours a day" = "1日10時間の利用権を取得";
 "Get Started" = "始める";
 "Handshake timed out" = "ハンドシェイクがタイムアウトしました";
@@ -208,7 +204,6 @@
 "Only the people right by the phone. For loud places like restaurants and stations." = "電話のすぐそばの人向け。レストランや駅などの騒がしい場所に最適です。";
 "Open Settings" = "設定を開く";
 "Open in Maps" = "マップで開く";
-"Optional, and it takes a few seconds. Signing in doubles your free translation time to two hours a day." = "サインインは任意で、数秒で完了します。サインインすると、無料で翻訳できる時間が1日1時間から2時間に増えます。";
 "Original transcript unavailable" = "原文の文字起こしが利用できません";
 "Original voice needs internet; translations stay visible." = "原文の音声にはインターネットが必要です。翻訳は表示されたままになります。";
 "Original voice · online" = "原文音声・オンライン";
@@ -265,7 +260,6 @@
 "Sets your language and the local language when you arrive in another country. Lively uses your approximate location only to look up the country." = "他の国に到着した際、あなたの言語と現地の言語が自動的に設定されます。 Livelyは国を特定するために大まかな位置情報のみを使用します。";
 "Settings" = "設定";
 "Sign Out" = "サインアウト";
-"Sign in for another free hour" = "サインインして無料の1時間を取得";
 "Sign in on each one; your allowance comes along." = "各デバイスでサインインしてください。利用枠はアカウントに紐付きます。";
 "Sign in to Lively" = "Livelyにサインイン";
 "Sign out of Lively?" = "Livelyからサインアウトしますか？";
@@ -334,7 +328,6 @@
 "Transcription error" = "文字起こしエラー";
 "Translate" = "翻訳";
 "Translate a photo" = "写真を翻訳";
-"Translate for hours, every day." = "毎日、何時間でも翻訳。";
 "Translate your audio and text via the [Lively Cloud](%@)." = "[Lively Cloud](%@)経由でオーディオとテキストを翻訳します。";
 "Translated to %@" = "%@ に翻訳済み";
 "Translation did not finish. Tap to retry." = "翻訳が完了しませんでした。タップして再試行してください。";
@@ -344,8 +337,6 @@
 "Translations into %@ play through your current audio output. Listening pauses during speaker playback." = "%@ への翻訳は現在のオーディオ出力先から再生されます。 スピーカー再生中は聴取が一時停止します。";
 "Translations play through your current audio output. Listening pauses during speaker playback." = "翻訳は現在のオーディオ出力先から再生されます。スピーカー再生中は録音が一時停止します。";
 "Try again" = "再試行";
-"Two free hours a day instead of one" = "無料の翻訳時間が1日1時間から2時間に";
-"Two hours a day, free" = "毎日2時間まで無料";
 "Type to translate" = "翻訳するには入力してください";
 "Unavailable on this device" = "このデバイスでは利用できません";
 "Up to 10 hours of translation a day." = "1日最大10時間翻訳可能。";
@@ -393,3 +384,13 @@
 "or" = "または";
 "pickup.close" = "近距離";
 "year" = "年";
+"Weekly" = "週間";
+"week" = "週";
+"7 days free" = "7日間無料";
+"First 7 days free." = "最初の7日間は無料です。";
+"Start free trial" = "無料トライアルを開始";
+"Daily free translation time" = "1日の無料翻訳時間";
+"Sign in for more free time" = "サインインして無料時間を増やす";
+"%lld min signed out · %lld min signed in" = "サインイン前は%lld分 · サインイン後は%lld分";
+"%lld min of free time a day" = "1日%lld分無料";
+"Lively Cloud includes %lld min of free live translation per day." = "Lively Cloudでは、リアルタイム翻訳を1日%lld分まで無料で利用できます。";

@@ -1,5 +1,6 @@
 #if os(iOS)
 import AdServices
+#endif
 import Foundation
 import StoreKit
 
@@ -43,10 +44,17 @@ final class AppleAdsAttribution {
     /// A checkout can finish before attribution does. Apple's signed original
     /// transaction will still carry the same UUID when its notification arrives.
     var purchaseOptions: Set<Product.PurchaseOption> {
+        #if os(iOS)
         guard let install = try? install(), install.attributed != false else { return [] }
         return [.appAccountToken(install.id)]
+        #else
+        return []
+        #endif
     }
 
+    var paywallID: UUID? { try? install().id }
+
+    #if os(iOS)
     func collect() async {
         guard let broker = SonioxKeyProvider.brokerURL else { return }
         await collect(broker: broker, token: {
@@ -88,5 +96,5 @@ final class AppleAdsAttribution {
             // An unfinished lookup retries with a fresh token on the next foreground.
         }
     }
+    #endif
 }
-#endif

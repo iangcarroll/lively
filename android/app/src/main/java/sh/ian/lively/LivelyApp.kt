@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import sh.ian.lively.model.FreeAllowance
 import sh.ian.lively.model.Account
 import sh.ian.lively.model.AppSettings
 import sh.ian.lively.model.Language
@@ -58,20 +59,23 @@ class LivelyApp : Application() {
 
         /** Null when the build has no key broker. */
         val account: Account? = brokerURL?.let { Account(it, secrets, prefs, scope, isDemo = { DebugFlags.demo }, googleClientID = BuildConfig.GOOGLE_CLIENT_ID.ifBlank { null }) }
-        val pro = Pro(context, scope, account, isDemo = { DebugFlags.demo })
+        private val paywallID = secrets.read("paywall-id") ?: UUID.randomUUID().toString().also { secrets.write(it, "paywall-id") }
+        val pro = Pro(context, scope, account, brokerURL, paywallID, isDemo = { DebugFlags.demo })
 
         /**
          * A random ID for this install. It names no person or device, and the
          * broker only sees a hash of it.
          */
-        private val installID: String = secrets.read(INSTALL_ID) ?: UUID.randomUUID().toString().also { secrets.write(it, INSTALL_ID) }
+        internal val installID: String = secrets.read(INSTALL_ID) ?: UUID.randomUUID().toString().also { secrets.write(it, INSTALL_ID) }
 
         /** Who's asking, for the broker's limits. */
         private val identity = object : SonioxKeyProvider.Identity {
             override val accountToken get() = account?.token
             override fun accountTokenRejected(token: String) { account?.tokenWasRejected(token) }
             override val playPurchaseToken get() = pro.purchaseToken
-            override fun freeLimitReached() { pro.freeLimitReached = true }
+            override val allowsSpare get() = pro.isPro
+            override fun receivedAllowance(policy: FreeAllowance, token: String?) = pro.receivedAllowance(policy, token)
+            override fun freeLimitReached(policy: FreeAllowance?, token: String?) = pro.reachedListeningLimit(policy, token)
         }
 
         /** Null when the build has no key broker, so Soniox needs a key entered in Settings. */
