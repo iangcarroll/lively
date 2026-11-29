@@ -484,6 +484,27 @@ describe("Apple Ads keyword to paid Pro subscription", () => {
     expect((await report()).results).toMatchObject([{ installs: 1, paid_subscriptions: 0 }]);
   });
 
+  it("sends a Workers-compatible token request to Apple and counts an attributed Search Match install once", async () => {
+    const id = install(), appleToken = token();
+    const received: Request[] = [];
+    soniox.mockImplementation(async (input, init) => {
+      // Construct the actual Workers Request before returning Apple's response.
+      const request = new Request(input, init);
+      received.push(request);
+      return Response.json({ ...record, keywordId: undefined });
+    });
+
+    expect(await (await lookup(id, appleToken)).json()).toEqual({ attributed: true });
+    expect(received).toHaveLength(1);
+    expect(received[0].url).toBe("https://api-adservices.apple.com/api/v1/");
+    expect(received[0].method).toBe("POST");
+    expect(received[0].redirect).toBe("manual");
+    expect(await received[0].text()).toBe(appleToken);
+    expect(await (await lookup(id, appleToken)).json()).toEqual({ attributed: true });
+    expect(received).toHaveLength(1);
+    expect((await report()).results).toMatchObject([{ keyword_id: null, installs: 1 }]);
+  });
+
   it("retries Apple's delayed token and excludes organic, developer and malformed responses", async () => {
     const id = install();
     soniox.mockResolvedValueOnce(new Response(null, { status: 404 }));
