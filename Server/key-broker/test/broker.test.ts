@@ -278,7 +278,13 @@ describe("rate limits", () => {
     const result = await issueSonioxKey(keyRequest(id), env, midnight - 31_000);
     const body = await result.json<{max_session_seconds: number; expires_in_seconds: number}>();
     expect(body.max_session_seconds).toBeGreaterThan(0);
+    expect(body.expires_in_seconds).toBeGreaterThan(10);
     expect(body.max_session_seconds + body.expires_in_seconds).toBeLessThanOrEqual(31);
+    const waiting = await issueSonioxKey(keyRequest(id), env, midnight - 10_000);
+    expect(waiting.status).toBe(429);
+    expect(waiting.headers.get("Retry-After")).toBe("10");
+    expect(await waiting.json()).not.toHaveProperty("plan");
+    expect(soniox).toHaveBeenCalledOnce();
     const next = await issueSonioxKey(keyRequest(id), env, midnight);
     expect((await next.json<typeof body>()).max_session_seconds).toBeGreaterThan(body.max_session_seconds);
   });

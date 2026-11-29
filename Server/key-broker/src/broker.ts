@@ -293,6 +293,8 @@ export function issueSonioxSpeechKey(request: Request, env: Env, now: number): P
 
 /** Each TTS stream is one sentence; Soniox caps a stream's audio at 2 minutes anyway. */
 const TTS_STREAM_SECONDS = 120;
+// Allow time for the broker response, radio wake-up and WebSocket handshake.
+const FREE_KEY_CONNECT_SECONDS = 20;
 
 async function issueKey(request: Request, env: Env, now: number, service: "stt" | "tts"): Promise<Response> {
   const caller = await identify(request, env, now);
@@ -303,12 +305,13 @@ async function issueKey(request: Request, env: Env, now: number, service: "stt" 
   const limits = readLimits(env);
   const policy = plan === "free" ? await allowanceFor(caller, env) : null;
   const daySeconds = Math.floor((nextUTCMidnight(now) - now) / 1000);
-  if (policy && service === "stt" && daySeconds < 2) {
-    return error(429, "rate_limited", "Try again later.", 2);
+  const connectSeconds = Math.min(FREE_KEY_CONNECT_SECONDS, limits.keyTTLSeconds);
+  if (policy && service === "stt" && daySeconds <= connectSeconds + 5) {
+    return error(429, "rate_limited", "Try again later.", secondsUntil(nextUTCMidnight(now), now));
   }
   const listening = policy && service === "stt" ? await reserveListening(env.DB, caller, Math.floor(now / 86_400_000),
     60 * (userHash ? policy.signed_in_minutes : policy.signed_out_minutes),
-    Math.min(limits.chargeSeconds, limits.maxSessionSeconds, daySeconds - 1)) : null;
+    Math.min(limits.chargeSeconds, limits.maxSessionSeconds, daySeconds - connectSeconds)) : null;
   if (listening && !listening.seconds && policy) {
     await observeAllowance(env.DB, caller, policy, true).catch(() => console.error("Allowance reporting failed"));
     return json(429, { error: "rate_limited", message: "Today's free translation time is used up.", plan, limit_scope: "listening", allowance: policy },
