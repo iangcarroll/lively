@@ -33,6 +33,14 @@ async function accessToken(client: ReportingClient): Promise<string> {
   return access_token;
 }
 
+export async function appleAdsConnection(env: Env) {
+  if (!env.APPLE_ADS_REPORTING) throw Error("Apple Ads credentials unavailable");
+  const client: ReportingClient = JSON.parse(env.APPLE_ADS_REPORTING);
+  const token = await accessToken(client);
+  return { accountId: Number(client.adAccountId), headers: { Authorization: `Bearer ${token}`,
+    "X-AP-Context": `adAccountId=${client.adAccountId}`, "Content-Type": "application/json" } };
+}
+
 /** Runs off the install path. The view joins by ID, so a successful retry also labels earlier cohorts. */
 export async function resolveAppleAdsKeywords(env: Env): Promise<void> {
   if (!env.APPLE_ADS_REPORTING) return;
@@ -42,10 +50,7 @@ export async function resolveAppleAdsKeywords(env: Env): Promise<void> {
     WHERE i.keyword_id IS NOT NULL AND k.keyword_id IS NULL ORDER BY i.keyword_id`)
     .all<Pick<Keyword, "id" | "campaignId" | "adGroupId">>();
   if (!missing.length) return;
-  const client: ReportingClient = JSON.parse(env.APPLE_ADS_REPORTING);
-  const token = await accessToken(client);
-  const headers = { Authorization: `Bearer ${token}`, "X-AP-Context": `adAccountId=${client.adAccountId}`,
-    "Content-Type": "application/json" };
+  const { headers } = await appleAdsConnection(env);
   for (let offset = 0; offset < missing.length; offset += 50) {
     const batch = missing.slice(offset, offset + 50);
     const wanted = new Map(batch.map(row => [row.id, row]));

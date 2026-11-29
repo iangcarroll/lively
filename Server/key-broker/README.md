@@ -568,7 +568,7 @@ broker Worker secret `APPLE_ADS_REPORTING` as a JSON object with `adAccountId`,
 `clientId`, `teamId`, `keyId` and `privateKey`. The private key must be PEM
 PKCS#8 (`BEGIN PRIVATE KEY`). Supply the secret on stdin to
 `npx wrangler secret put APPLE_ADS_REPORTING`. The broker signs short-lived
-client assertions and only asks Apple for matching keyword IDs. The main-branch
+client assertions for the hourly keyword lookup and the staff bid editor. The main-branch
 deployment can also install the JSON from a GitHub Actions secret of the same
 name. Cloudflare retains the binding on subsequent deployments. Installs and
 first payments are recorded independently of this job.
@@ -588,8 +588,8 @@ either order. The report updates as later purchases or notifications arrive.
 ## Staff console
 
 The staff web UI runs as a separate Worker on `admin-lively.cautela.hk`. Its
-only data binding is the named `StaffReports` service on the broker. The
-service exposes four fixed read operations. Staff can neither run SQL nor
+data bindings are the named `StaffReports` and `StaffBids` services on the
+broker. The reporting service exposes four fixed read operations. Staff can neither run SQL nor
 change customer accounts or entitlements through it.
 
 **Support** can look up one user by exact email or user ID, view the 20 most
@@ -603,6 +603,15 @@ store records, and Apple Ads install cohorts with subsequent first payments.
 The registration chart covers the current UTC day and the preceding 13 UTC
 days and includes accounts that still exist. Subscription counts include
 ended records. Use the store consoles for active subscriber and revenue totals.
+
+**Apple Ads managers** can select a Lively campaign, open a keyword or ad group
+default, and save its maximum USD bid per tap. Search Match uses its group
+default. The broker scopes each operation to the configured account and
+`APPLE_ADS_CAMPAIGN_IDS`, verifies the target’s parents and manual bid
+strategy, then reads the saved amount back from Apple. A stale form must be
+reviewed again. A short D1 lease serializes staff changes in one ad group.
+Apple Ads’ own console can update a bid independently. An unconfirmed write
+requires reloading the current bid before retrying.
 
 ### Data coverage
 
@@ -636,9 +645,11 @@ are more than 90 days old.
 4. Use `npx wrangler secret put NAME --config wrangler.staff.jsonc` for
    `STAFF_ACCESS_ISSUER` (the exact HTTPS team origin, e.g.
    `https://your-team.cloudflareaccess.com`), `STAFF_ACCESS_AUD`, `STAFF_IDP_ID`,
-   `STAFF_SUPPORT_IDS` and `STAFF_ANALYST_IDS`. Each role accepts a
+   `STAFF_SUPPORT_IDS`, `STAFF_ANALYST_IDS` and `STAFF_ADS_MANAGER_IDS`. Each role accepts a
    comma-separated list of exact Access user UUIDs. Leave an unused role unset.
-   Staff who need both roles must appear in both lists.
+   Assign each role separately. The main-branch staff deployment can install
+   `STAFF_ADS_MANAGER_IDS` from the same-named Actions secret. The Apple
+   credential stays on the broker.
 5. Check each role with its own staff identity. Confirm an unassigned identity,
    a missing assertion and a different identity provider are denied. Remove a staff
    UUID to revoke its role. Access sessions can also be revoked in Zero Trust.
@@ -654,7 +665,9 @@ deny the read before the report service is called. Lookups use same-origin
 POST bodies. Worker responses disable caching and scripts. Successful reads,
 misses, access denials, rate limits and backend failures emit structured
 `lively_staff_access` events with the staff UUID, operation and outcome.
-Customer search terms, record contents and request bodies are omitted.
+Bid events also identify the campaign, group and keyword. Successful saves
+record the confirmed USD amount. Customer search terms, record contents
+and request bodies are omitted.
 Staff data requests share a per-operator rate limit of about 60 per minute
 per Cloudflare location. Use the staff Worker's logs for access review.
 

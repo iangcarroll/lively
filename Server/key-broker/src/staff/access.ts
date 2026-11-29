@@ -6,6 +6,7 @@ export interface StaffPolicy {
   STAFF_IDP_ID?: string;
   STAFF_SUPPORT_IDS?: string;
   STAFF_ANALYST_IDS?: string;
+  STAFF_ADS_MANAGER_IDS?: string;
 }
 
 const maxAge = 4 * 3600;
@@ -40,8 +41,9 @@ export async function authorizeStaff(request: Request, policy: StaffPolicy, ctx:
       typeof claims.email !== "string" || !claims.email) return null;
 
   const operator = claims.sub;
-  const access = { support: includes(policy.STAFF_SUPPORT_IDS, operator), analyst: includes(policy.STAFF_ANALYST_IDS, operator) };
-  if (!access.support && !access.analyst) return null;
+  const access = { support: includes(policy.STAFF_SUPPORT_IDS, operator), analyst: includes(policy.STAFF_ANALYST_IDS, operator),
+    adsManager: includes(policy.STAFF_ADS_MANAGER_IDS, operator) };
+  if (!access.support && !access.analyst && !access.adsManager) return null;
 
   // Access application JWTs contain only part of the user's identity. Bind
   // the trusted runtime's IdP to the same verified subject.

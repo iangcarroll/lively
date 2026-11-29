@@ -99,4 +99,16 @@ jobs:
           cache: npm
           cache-dependency-path: Server/key-broker/package-lock.json
       - run: npm ci
-      - run: npx wrangler deploy --config wrangler.staff.jsonc
+      - name: Deploy staff console
+        env:
+          STAFF_ADS_MANAGER_IDS: ${{ secrets.STAFF_ADS_MANAGER_IDS }}
+        run: |
+          if [[ -z "$STAFF_ADS_MANAGER_IDS" ]]; then
+            npx wrangler deploy --config wrangler.staff.jsonc
+          else
+            secret_file=$(mktemp --suffix=.json)
+            trap 'rm -f "$secret_file"' EXIT
+            jq -cn '{STAFF_ADS_MANAGER_IDS: env.STAFF_ADS_MANAGER_IDS}' > "$secret_file"
+            unset STAFF_ADS_MANAGER_IDS
+            npx wrangler deploy --config wrangler.staff.jsonc --secrets-file "$secret_file"
+          fi
