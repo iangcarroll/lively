@@ -101,6 +101,28 @@ describe("POST /v1/soniox/key", () => {
     expect((await worker.fetch(new Request("https://broker.test/healthz"), env)).status).toBe(200);
   });
 
+  it("routes each travel example to its own attributed App Store page and keeps support reachable", async () => {
+    const response = await worker.fetch(new Request("https://broker.test/"), env);
+    expect(response.status).toBe(200);
+    const destinations: URL[] = [];
+    await new HTMLRewriter().on("a[href]", {
+      element(anchor) { destinations.push(new URL(anchor.getAttribute("href")!.replaceAll("&amp;", "&"), "https://broker.test")); },
+    }).transform(response).text();
+    const store = destinations.filter(url => url.hostname === "apps.apple.com");
+    expect(store).toHaveLength(4);
+    expect(new Set(store.map(url => url.searchParams.get("ppid"))).size).toBe(store.length);
+    for (const url of store) {
+      expect(url.pathname).toContain("id6835590432");
+      expect(url.searchParams.get("ppid")).toMatch(/^[0-9a-f-]{36}$/);
+      expect(url.searchParams.get("ct")).toBeTruthy();
+      expect(url.searchParams.get("pt")).toBeTruthy();
+    }
+    const support = destinations.find(url => url.pathname === "/support");
+    expect(support).toBeDefined();
+    expect(await (await worker.fetch(new Request(support!), env)).text()).toContain("<h1>Support</h1>");
+    expect(soniox).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["/privacy", "Privacy Policy"],
     ["/support", "Support"],

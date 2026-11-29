@@ -11,12 +11,12 @@ The [Japanese listing](localizations/ja/metadata.md) and [Traditional Chinese
 listing](localizations/zh-Hant/metadata.md) have separate App Information and
 iOS version fields for App Store Connect. Each locale's `marketing/` directory
 contains the matching screenshot sets. Only upload the device folders. The
-contact sheet is for review. The screenshots show the app's English interface.
+contact sheet is for review. Those original screenshots show the app’s English interface. The travel set below uses the localized interface.
 
 - Name: `Lively: Live Translator`
-- Subtitle: `Speak, type & translate live`
+- Subtitle: `Face-to-face voice translation`
 - Promotional text: `Understand each other with live translation, a shared face-to-face view, and bilingual transcripts. Type, translate photos, or prepare languages for offline use.`
-- Keywords: `voice,conversation,interpreter,travel,Chinese,English,Japanese,Spanish,photo,offline,speech`
+- Keywords: `conversation,interpreter,travel,Chinese,English,Japanese,Spanish,photo,offline,speech,Mandarin,menu`
 - Support URL: `https://lively.cautela.hk/support`
 - Marketing URL: `https://lively.cautela.hk`
 - Primary category: Travel
@@ -56,6 +56,25 @@ Online translation sends audio or text to the selected providers. On-device mode
 
 Terms of Use: https://lively.cautela.hk/terms
 Privacy Policy: https://lively.cautela.hk/privacy
+
+## Travel artwork
+
+`AppStore/travel/{en-US,ja,zh-Hant}/` contains the actual simulator captures,
+ordered iPhone 6.1-inch screenshots, and the separate search result asset.
+The English and Japanese sets show the Kyoto platform exchange. Traditional
+Chinese shows the Taipei ticket exchange. The previous screenshot-order test
+uses the original files in `marketing/`.
+
+To reproduce the native captures, use the Debug build on a 1206 × 2622 iPhone
+simulator, in light appearance. Launch with `-LivelyDemo YES -LivelyDemoAutoPlay YES`
+and `-LivelyDemoDestination kyoto` or `taipei`. Set `-firstLanguage en`,
+`-secondLanguage ja` or `zh`, and `-AppleLanguages '(en)'`, `'(ja)'` or
+`'(zh-Hant)'` for the intended interface. For Taipei, pass
+`-chineseScript traditional`. Capture once with `-phoneShowsTranscript NO` and
+once with `YES`, after both speakers have finished. Save the two images under
+`captures/face.png` and `captures/transcript.png`. Render the English artwork
+with `swift Tools/store-assets/render.swift --travel`, adding `--locale ja` or
+`--locale zh-Hant` for the localized sets.
 
 ## Review information
 
