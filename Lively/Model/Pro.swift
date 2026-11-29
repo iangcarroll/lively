@@ -111,9 +111,13 @@ final class Pro {
                let remote = try? JSONDecoder().decode(Paywall.self, from: data) { assignment = remote }
         }
         let (offers, enrolled) = assignment.resolve(catalog)
+        let reference = enrolled && !Self.isDemo ? assignment.reference : nil
+        if let reference {
+            Task { _ = await Paywall.request("received", placement: placement, reference: reference) }
+        }
         return offers.isEmpty
             ? .unavailable(String(localized: "Lively Pro isn't available from the App Store on this device yet."))
-            : .ready(offers, reference: enrolled && !Self.isDemo ? assignment.reference : nil)
+            : .ready(offers, reference: reference)
     }
 
     /// Records a finished purchase. In demo mode, which has no store, any

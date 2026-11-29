@@ -1,6 +1,7 @@
 import { createExecutionContext, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { paywall, recordLifecycle, recordOrder } from "../src/paywall";
+import { recordPlayOrders } from "../src/play";
 import { offerings } from "../src/offerings";
 import { attributionHash } from "../src/apple-ads";
 import { StaffExperiments } from "../src/staff/experiments";
@@ -9,11 +10,12 @@ import { paidLeader, revenueLeader, paywallReport, type PaywallRow } from "../sr
 const DAY = 86_400_000;
 const start = Date.now() - 20 * DAY;
 const service = new StaffExperiments(createExecutionContext(), env);
-function call(id: string, action = "assign", reference = "", placement = "settings", platform = "ios", now = start) {
+function call(id: string, action = "assign", reference = "", placement = "settings", platform = "ios", now = start, playVersion = "123") {
   return paywall(new Request("https://broker.test/v1/paywall", { method: "POST", headers: {
     "Lively-Paywall-ID": id, "Lively-Paywall-Action": action, "Lively-Paywall-Reference": reference,
     "Lively-Store-Currency":"USD", "Lively-Trial-Eligible":"1", "Lively-Placement": placement, "Lively-Platform": platform,
-  } }), env, now);
+    "Lively-Play-Version": playVersion,
+  } }), { ...env, PAYWALL_PLAY_PRODUCTION_BUILDS: "122,123" }, now);
 }
 async function assign(id: string, placement = "settings", platform = "ios", now = start) {
   return (await call(id, "assign", "", placement, platform, now)).json<{ experiment: string | null; reference: string; plans: string[] }>();
@@ -27,13 +29,45 @@ async function create(id: string, options: Record<string,string> = {}) {
 
 beforeEach(async () => {
   await env.DB.batch([
-    ...["paywall_lifecycle","paywall_orders","paywall_cohort","apple_ads_installs"].map(t => env.DB.prepare("DELETE FROM " + t)),
+    ...["paywall_lifecycle","paywall_orders","paywall_cohort","paywall_play_test_installs","apple_ads_installs"].map(t => env.DB.prepare("DELETE FROM " + t)),
     env.DB.prepare("DELETE FROM paywall_experiments WHERE id!='plans-v1'"),
     env.DB.prepare("UPDATE paywall_experiments SET state='paused',revision=1,winner=NULL WHERE id='plans-v1'"),
   ]);
 });
 
 describe("paywall delivery", () => {
+  it("starts follow-up at confirmed delivery after a lost assignment response and recovers lost client telemetry from a receipt", async () => {
+    await service.change("plans-v1", 1, "start");
+    const id = crypto.randomUUID(), checkoutOnly = crypto.randomUUID();
+    const reservation = await assign(id);
+    const other = await assign(checkoutOnly);
+    expect(await paywallReport(env.DB, start + 30 * DAY)).toEqual([]);
+    expect(await assign(id, "limit", "ios", start + 10 * DAY)).toEqual(reservation);
+    await call(id, "received", reservation.reference, "limit", "ios", start + 10 * DAY);
+    await call(id, "view", reservation.reference, "limit", "ios", start + 11 * DAY);
+    await recordOrder(env, other.reference, "apple", "verified", "monthly", start + DAY, start + DAY, false, 4990, "USD");
+    const early = await paywallReport(env.DB, start + 15 * DAY);
+    expect(early.find(row => row.segment === "Placement · limit")).toMatchObject({ mature: 0, enrolled: 1 });
+    expect(early.find(row => row.segment === "Placement · settings")).toMatchObject({ mature: 1, paid: 1, gross: {USD: 4.99} });
+    const mature = await paywallReport(env.DB, start + 24 * DAY);
+    expect(mature.find(row => row.segment === "Placement · limit")).toMatchObject({ mature: 1, views: 1, paid: 0 });
+  });
+
+  it("admits production Play versions and excludes a verified license tester from past and future cohorts", async () => {
+    await service.change("plans-v1", 1, "start");
+    const id = crypto.randomUUID();
+    for (const version of ["", "124"]) {
+      const response = await call(id, "assign", "", "settings", "android", start, version);
+      expect(await response.json()).toMatchObject({ experiment: null });
+    }
+    const assigned = await assign(id, "settings", "android");
+    await call(id, "view", assigned.reference, "settings", "android");
+    expect((await paywallReport(env.DB, start + 14 * DAY))[0]).toMatchObject({ enrolled: 1, mature: 1 });
+    await recordPlayOrders(env, { testPurchase: {}, externalAccountIdentifiers: { obfuscatedExternalAccountId: assigned.reference } }, "test", start);
+    expect(await paywallReport(env.DB, start + 14 * DAY)).toEqual([]);
+    expect((await assign(id, "settings", "android")).experiment).toBeNull();
+  });
+
   it("starts paused, keeps concurrent assignments sticky across placements, and rolls out without mixing cohorts", async () => {
     const id = crypto.randomUUID();
     expect(await assign(id)).toMatchObject({experiment:null,plans:offerings.A});

@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import sh.ian.lively.BuildConfig
 import sh.ian.lively.net.ResilientSocket
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -30,6 +31,7 @@ data class Paywall(val experiment: String? = null, val plans: List<String> = lis
         suspend fun request(broker: String, id: String, placement: String, action: String, reference: String? = null, eligible: Boolean = false, currency: String? = null): Paywall? = withContext(Dispatchers.IO) {
             val request = Request.Builder().url(broker.trimEnd('/') + "/v1/paywall")
                 .header("Lively-Paywall-ID", id).header("Lively-Platform", "android")
+                .header("Lively-Play-Version", BuildConfig.VERSION_CODE.toString())
                 .header("Lively-Placement", placement).header("Lively-Paywall-Action", action)
                 .header("Lively-Trial-Eligible", if (eligible) "1" else "0")
                 .apply { currency?.let { header("Lively-Store-Currency", it) } }

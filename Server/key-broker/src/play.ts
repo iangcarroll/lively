@@ -225,9 +225,15 @@ interface PlayOrder {
 export async function recordPlayOrders(env: Env, purchase: SubscriptionPurchaseV2, token: string, now: number) {
   const id = purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? "";
   const start = Date.parse(purchase.startTime ?? "");
-  if (purchase.testPurchase || !INSTALL_ID.test(id) || !Number.isFinite(start)) return;
+  if (!INSTALL_ID.test(id)) return;
   const reference = id.toLowerCase();
-  if (!await env.DB.prepare("SELECT 1 FROM paywall_cohort WHERE platform='android' AND reference=? AND enrolled_ms<=?")
+  if (purchase.testPurchase) {
+    await env.DB.prepare(`INSERT INTO paywall_play_test_installs(install_hash)
+      SELECT install_hash FROM paywall_cohort WHERE platform='android' AND reference=? ON CONFLICT DO NOTHING`)
+      .bind(reference).run();
+    return;
+  }
+  if (!Number.isFinite(start) || !await env.DB.prepare("SELECT 1 FROM paywall_cohort WHERE platform='android' AND reference=? AND reserved_ms<=?")
     .bind(reference, start).first()) return;
   for (const item of purchase.lineItems ?? []) {
     const orderId = item.latestSuccessfulOrderId;

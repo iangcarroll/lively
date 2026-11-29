@@ -228,6 +228,12 @@ Use that exact URL for the OIDC audience and set the broker's `PLAY_PUSH_EMAIL`
 to the dedicated push service account. The existing Play API identity needs
 access to subscription and order details. Test purchases are excluded from
 monetary results. Verify delivery before enabling Android enrollment.
+Set the broker's `PAYWALL_PLAY_PRODUCTION_BUILDS` to the comma-separated version
+codes distributed on the Play production track. Add a version when it reaches
+production. Internal-only versions and debug builds use the default paywall.
+On a production build, Google first identifies a license tester when verifying
+a test purchase. From then on the broker excludes the installation from every
+experiment report and from further assignments.
 [Google Play notifications](https://developer.android.com/google/play/billing/rtdn-reference)
 and [Pub/Sub authentication](https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions).
 
@@ -255,8 +261,11 @@ transactions join back to that run even after it ends.
 **Reading results.** Analysts use **Overview** to compare assignments, unique
 views and checkout starts, trial starts, trial conversions, paid conversion
 and gross receipts per mature install in the original currency. View and
-checkout signals are best effort. The paid denominator includes every assigned
-install with 14 days of follow-up. Store orders count once, including renewals
+checkout signals are best effort. Assignment reserves an offering. Follow-up
+starts when the client confirms receipt, displays the offer, or starts checkout.
+A store-verified order with that assignment reference can also confirm delivery.
+An unanswered reservation stays out of reports. The paid denominator includes
+every confirmed assignment with 14 days of follow-up. Store orders count once, including renewals
 within that window. Refunds, store fees and taxes are not deducted from gross.
 Keyword segments use the Apple Ads keyword and match type, including attribution
 arriving later. Apple does not expose the organic search query. The descriptive

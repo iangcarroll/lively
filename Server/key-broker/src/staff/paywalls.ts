@@ -27,7 +27,9 @@ const segments = `SELECT c.*, json_extract(e.offerings, '$.' || c.variant) AS pl
   ELSE 'Apple Ads · ' || coalesce(k.keyword, 'Keyword ' || i.keyword_id) ||
     coalesce(' (' || k.match_type || ')', '') END AS keyword
   FROM paywall_cohort c JOIN paywall_experiments e ON e.id=c.experiment LEFT JOIN apple_ads_installs i ON i.install_hash=c.install_hash AND c.platform='ios'
-  LEFT JOIN apple_ads_keywords k ON k.campaign_id=i.campaign_id AND k.ad_group_id=i.ad_group_id AND k.keyword_id=i.keyword_id`;
+  LEFT JOIN apple_ads_keywords k ON k.campaign_id=i.campaign_id AND k.ad_group_id=i.ad_group_id AND k.keyword_id=i.keyword_id
+  WHERE c.enrolled_ms IS NOT NULL AND (c.platform!='android' OR NOT EXISTS
+    (SELECT 1 FROM paywall_play_test_installs t WHERE t.install_hash=c.install_hash))`;
 
 // Aggregate in D1 before returning rows. A 14-day cohort gives a seven-day
 // trial time to convert and gives a weekly subscriber time to renew.

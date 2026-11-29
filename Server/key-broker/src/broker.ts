@@ -95,6 +95,7 @@ export interface Env {
   APP_STORE_TEST_ROOT?: string;
   /** Google Play: the Android app's package name, and the JSON key of a service account that can read its purchases. */
   PLAY_PUSH_EMAIL?: string;
+  PAYWALL_PLAY_PRODUCTION_BUILDS?: string;
   PLAY_PACKAGE_NAME: string;
   PLAY_PRODUCT_IDS: string;
   GOOGLE_PLAY_SERVICE_ACCOUNT?: string;

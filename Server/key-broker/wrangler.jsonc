@@ -85,6 +85,8 @@
     // Test purchases (license testers, internal testing) count for now, like
     // TestFlight's Sandbox. Set "false" once Android testing is done.
     "PLAY_PACKAGE_NAME": "sh.ian.lively",
+    // Comma-separated version codes currently distributed through the production track.
+    "PAYWALL_PLAY_PRODUCTION_BUILDS": "",
     "PLAY_PRODUCT_IDS": "sh.ian.lively.pro.monthly,sh.ian.lively.pro.yearly,sh.ian.lively.pro.yearly_trial,sh.ian.lively.pro.weekly",
     "PLAY_ALLOW_TEST_PURCHASES": "true",
     // Text translation (/v1/translate). `deepseek-flash` is DeepSeek's latest

@@ -154,7 +154,7 @@ describe("Google Play subscriptions", () => {
 
   it("processes authenticated renewal pushes while the app is closed and deduplicates verified trial and paid orders", async () => {
     const now = Date.now(), start = now - 8*DAY, reference = crypto.randomUUID(), id = crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO paywall_cohort(reference,experiment,install_hash,platform,variant,enrolled_ms,placement) VALUES (?,'plans-v1',?,'android','B',?,'settings')")
+    await env.DB.prepare("INSERT INTO paywall_cohort(reference,experiment,install_hash,platform,variant,reserved_ms,placement) VALUES (?,'plans-v1',?,'android','B',?,'settings')")
       .bind(reference,await hash(id),start-100).run();
     const productId = "sh.ian.lively.pro.yearly_trial";
     const line = {productId, expiryTime:new Date(now+DAY).toISOString(), latestSuccessfulOrderId:"GPA.trial"};
@@ -185,6 +185,7 @@ describe("Google Play subscriptions", () => {
     line.latestSuccessfulOrderId = "GPA.test"; put("GPA.test",false);
     expect((await push(email)).status).toBe(204);
     expect(await env.DB.prepare("SELECT count(*) FROM paywall_orders WHERE reference=?").bind(reference).first("count(*)")).toBe(2);
+    expect(await env.DB.prepare("SELECT install_hash FROM paywall_play_test_installs WHERE install_hash=?").bind(await hash(id)).first("install_hash")).toBe(await hash(id));
   });
 
   it("continues granting Pro for each configured Play product", async () => {

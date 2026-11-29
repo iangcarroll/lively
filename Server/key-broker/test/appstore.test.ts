@@ -457,7 +457,7 @@ describe("Apple Ads keyword to paid Pro subscription", () => {
 
   it("joins signed annual trial and renewal deliveries to the original experiment and ad keyword", async () => {
     const id = install(), reference = install(), now = Date.now();
-    await env.DB.prepare("INSERT INTO paywall_cohort(reference,experiment,install_hash,variant,platform,enrolled_ms,placement) VALUES (?,'plans-v1',?,'B','ios',?,'limit')")
+    await env.DB.prepare("INSERT INTO paywall_cohort(reference,experiment,install_hash,variant,platform,reserved_ms,placement) VALUES (?,'plans-v1',?,'B','ios',?,'limit')")
       .bind(reference, await hash("apple-ads-install:" + id.toLowerCase()),now-10*DAY).run();
     const trial = purchase(reference, {price:0,offerType:1,productId:"hk.cautela.lively.pro.yearly_trial",purchaseDate:now-8*DAY});
     const paid = {...trial, transactionId:"renewed", purchaseDate:now-DAY, originalPurchaseDate:trial.purchaseDate, price:39990, currency:"USD"};

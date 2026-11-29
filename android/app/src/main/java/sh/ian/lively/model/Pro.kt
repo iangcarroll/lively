@@ -1,6 +1,7 @@
 package sh.ian.lively.model
 
 import sh.ian.lively.R
+import sh.ian.lively.BuildConfig
 import sh.ian.lively.support.modelString
 import android.app.Activity
 import android.content.Context
@@ -253,11 +254,13 @@ class Pro(
             }
             return preview.resolve(catalog).first to null
         }
-        val remote = if (broker != null && ownershipKnown && !isPro && catalog.size == PRODUCT_IDS.size) {
+        val remote = if (!BuildConfig.DEBUG && broker != null && ownershipKnown && !isPro && catalog.size == PRODUCT_IDS.size) {
             Paywall.request(broker, paywallID, placement, "assign", eligible = catalog.any { it.freeWeek }, currency = catalog.first().currency)
         } else null
         val (offers, enrolled) = (remote ?: Paywall.CONTROL).resolve(catalog)
-        return offers to remote?.reference?.takeIf { enrolled }
+        val reference = remote?.reference?.takeIf { enrolled }
+        if (reference != null) event("received", placement, reference)
+        return offers to reference
     }
 
     fun event(action: String, placement: String, reference: String) {

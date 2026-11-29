@@ -26,7 +26,7 @@ export async function paywall(request: Request, env: Env, now: number): Promise<
   const action = request.headers.get("Lively-Paywall-Action");
   const placement = request.headers.get("Lively-Placement") ?? "";
   if (!INSTALL_ID.test(id) || !["ios", "macos", "android"].includes(platform) ||
-      !["settings", "limit"].includes(placement) || !["assign", "view", "checkout"].includes(action ?? "")) {
+      !["settings", "limit"].includes(placement) || !["assign", "received", "view", "checkout"].includes(action ?? "")) {
     return error(400, "invalid_paywall", "Invalid paywall request.");
   }
   const minute = Math.floor(now / 60000);
@@ -37,12 +37,20 @@ export async function paywall(request: Request, env: Env, now: number): Promise<
   const install = await attributionHash(id);
   // The client asks only after the store catalog and subscription state are ready.
   if (action === "assign") {
+    if (platform === "android") {
+      const version = request.headers.get("Lively-Play-Version") ?? "";
+      const live = (env.PAYWALL_PLAY_PRODUCTION_BUILDS ?? "").split(",").map(value => value.trim());
+      if (!/^\d+$/.test(version) || !live.includes(version) ||
+          await env.DB.prepare("SELECT 1 FROM paywall_play_test_installs WHERE install_hash=?").bind(install).first()) {
+        return json(200, { experiment: null, plans: offerings.A });
+      }
+    }
     const currency = request.headers.get("Lively-Store-Currency") ?? "";
     const eligible = request.headers.get("Lively-Trial-Eligible") === "1" ? 1 : 0;
     // Batch makes rule selection, enrollment and the returned decision atomic,
     // including two first opens racing a staff pause or winner rollout.
     const [, result] = await env.DB.batch<Decision>([
-      env.DB.prepare(`INSERT INTO paywall_cohort(reference,experiment,install_hash,platform,variant,enrolled_ms,placement,storefront_currency)
+      env.DB.prepare(`INSERT INTO paywall_cohort(reference,experiment,install_hash,platform,variant,reserved_ms,placement,storefront_currency)
         SELECT ?4,id,?1,?2,CASE WHEN ?5 % (a+b+c) < a THEN 'A' WHEN ?5 % (a+b+c) < a+b THEN 'B' ELSE 'C' END,?6,?3,?8
         FROM (${decision("?7")}) WHERE state='running' AND reference IS NULL ON CONFLICT DO NOTHING`)
         .bind(install, platform, placement, crypto.randomUUID(), crypto.getRandomValues(new Uint32Array(1))[0], now, eligible, /^[A-Z]{3}$/.test(currency) ? currency : null),
@@ -57,9 +65,13 @@ export async function paywall(request: Request, env: Env, now: number): Promise<
   }
   const reference = request.headers.get("Lively-Paywall-Reference") ?? "";
   if (!INSTALL_ID.test(reference)) return error(400, "invalid_reference", "Missing offering reference.");
-  const col = action === "checkout" ? "checkout" : "viewed";
-  await env.DB.prepare(`UPDATE paywall_cohort SET ${col}=1 WHERE reference=? AND install_hash=? AND platform=? AND ${col}=0`)
-    .bind(reference.toLowerCase(), install, platform).run();
+  const signal = action === "checkout" ? ", checkout=1" : action === "view" ? ", viewed=1" : "";
+  // A reserved response can time out before reaching the device. Start follow-up
+  // only when the app confirms delivery, renders the offer or opens checkout.
+  await env.DB.prepare(`UPDATE paywall_cohort SET enrolled_ms=coalesce(enrolled_ms,?),
+    placement=CASE WHEN enrolled_ms IS NULL THEN ? ELSE placement END ${signal}
+    WHERE reference=? AND install_hash=? AND platform=?`)
+    .bind(now, placement, reference.toLowerCase(), install, platform).run();
   return new Response(null, { status: 204 });
 }
 
@@ -67,11 +79,19 @@ export async function recordOrder(env: Env, reference: string, store: "play" | "
   started: number, purchased: number, trial: boolean, amount: number, currency?: string) {
   if (!order || !Number.isSafeInteger(started) || !Number.isSafeInteger(purchased) || purchased < started ||
       !Number.isSafeInteger(amount) || amount < 0 || (amount > 0 && !/^[A-Z]{3}$/.test(currency ?? ""))) return;
-  await env.DB.prepare(`INSERT INTO paywall_orders(order_hash,reference,product,purchased_ms,trial,amount_milli,currency)
-    SELECT ?,reference,?,?,?,?,? FROM paywall_cohort WHERE reference=? AND enrolled_ms<=?
+  const orderHash = await hash(store + ":order:" + order);
+  const ref = reference.toLowerCase();
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO paywall_orders(order_hash,reference,product,purchased_ms,trial,amount_milli,currency)
+    SELECT ?,reference,?,?,?,?,? FROM paywall_cohort WHERE reference=? AND reserved_ms<=?
     AND (${store === "play" ? "platform='android'" : "platform IN ('ios','macos')"})
-    ON CONFLICT(order_hash) DO NOTHING`).bind(await hash(store + ":order:" + order), product, purchased,
-      Number(trial), amount, currency ?? null, reference.toLowerCase(), started).run();
+    ON CONFLICT(order_hash) DO NOTHING`).bind(orderHash, product, purchased, Number(trial), amount, currency ?? null, ref, started),
+    // A verified purchase with the checkout reference also proves delivery,
+    // even when both client telemetry requests were lost.
+    env.DB.prepare(`UPDATE paywall_cohort SET enrolled_ms=? WHERE reference=? AND reserved_ms<=?
+      AND (enrolled_ms IS NULL OR enrolled_ms>?) AND EXISTS (
+        SELECT 1 FROM paywall_orders WHERE order_hash=? AND reference=?)`).bind(started, ref, started, started, orderHash, ref),
+  ]);
 }
 
 export async function recordPaywallApple(env: Env, t: SignedTransaction) {
@@ -87,7 +107,7 @@ export async function recordLifecycle(env: Env, reference: string, store: "apple
   kind: "canceled" | "billing" | "refund" | "expired", occurred: number) {
   if (!INSTALL_ID.test(reference) || !Number.isSafeInteger(occurred)) return;
   await env.DB.prepare(`INSERT INTO paywall_lifecycle(reference,kind,occurred_ms)
-    SELECT reference,?,? FROM paywall_cohort WHERE reference=? AND enrolled_ms<=?
+    SELECT reference,?,? FROM paywall_cohort WHERE reference=? AND reserved_ms<=?
     AND ${store === "play" ? "platform='android'" : "platform IN ('ios','macos')"}
     ON CONFLICT(reference,kind) DO UPDATE SET occurred_ms=min(occurred_ms,excluded.occurred_ms)`)
     .bind(kind,occurred,reference.toLowerCase(),occurred).run();

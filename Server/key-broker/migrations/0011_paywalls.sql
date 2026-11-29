@@ -24,13 +24,17 @@ CREATE TABLE paywall_cohort (
   install_hash TEXT NOT NULL,
   platform TEXT NOT NULL,
   variant TEXT NOT NULL CHECK (variant IN ('A','B','C')),
-  enrolled_ms INTEGER NOT NULL,
+  reserved_ms INTEGER NOT NULL,
+  enrolled_ms INTEGER,
   storefront_currency TEXT,
   placement TEXT NOT NULL,
   viewed INTEGER NOT NULL DEFAULT 0,
   checkout INTEGER NOT NULL DEFAULT 0,
   UNIQUE (install_hash, experiment)
 );
+
+-- Google can identify a license tester on a verified purchase after enrollment.
+CREATE TABLE paywall_play_test_installs (install_hash TEXT PRIMARY KEY);
 
 -- Only store-verified events enter this table. A retry or renewal observation
 -- of the same order must never add another payment.
