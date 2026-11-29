@@ -98,7 +98,6 @@
     <string name="finishing_transcript">Completamento trascrizione</string>
     <string name="first_language">Prima lingua</string>
     <string name="fix_what_was_heard">Correggi ciò che è stato udito</string>
-    <string name="free_limit_signed_in">Le traduzioni gratuite saranno disponibili domani. Lively Pro offre 10 ore al giorno.</string>
 
 
     <string name="free_text_limit">Le traduzioni testuali gratuite giornaliere sono esaurite.</string>
@@ -273,7 +272,6 @@
     <string name="transcription_error">Errore di trascrizione</string>
     <string name="translate">Traduci</string>
     <string name="translate_a_photo">Traduci una foto</string>
-    <string name="translate_for_hours_every_day">Traduci per ore, ogni giorno.</string>
     <string name="translated_to_value">Tradotto in %1$s</string>
     <string name="translation_did_not_finish_tap_to_retry">La traduzione non è terminata. Tocca per riprovare.</string>
     <string name="translation_failed">Traduzione fallita</string>
@@ -319,4 +317,5 @@
     <string name="sign_in_more_time">Accedi per avere più tempo gratuito</string>
     <string name="free_time_comparison">%1$d min senza accesso · %2$d min con accesso</string>
     <string name="free_time_minutes">%1$d min gratis al giorno</string>
+    <string name="paywall_free_cloud_minutes">Lively Cloud include %1$d min di traduzione in tempo reale gratuita al giorno.</string>
 </resources>

@@ -3,8 +3,6 @@ import SwiftUI
 
 /// Lively Pro: subscribe, restore, or see what you have. Pushed from
 /// Settings, and shown when a free day's translation time runs out.
-///
-/// The allowances here match the key broker's limits in `wrangler.jsonc`.
 struct ProView: View {
     /// Shown because today's free time ran out, not opened from Settings.
     var limitReached = false
@@ -57,15 +55,13 @@ struct ProView: View {
         ScrollView {
             Group {
                 if limitReached {
-                    // The subtitle says what Pro gives; the rows would only
-                    // push the plans off a small screen.
                     ProHeader(
                         title: String(localized: "That's today's free time"),
-                        subtitle: String(localized: "Free translation is back tomorrow. Lively Pro gives you 10 hours a day."),
+                        subtitle: pro.paywallAllowance,
                         showsBenefits: false
                     )
                 } else {
-                    ProHeader()
+                    ProHeader(subtitle: pro.paywallAllowance)
                 }
             }
             .padding(.horizontal, 24)
@@ -284,7 +280,7 @@ enum Links {
 
 private struct ProHeader: View {
     var title = "Lively Pro"
-    var subtitle = String(localized: "Translate for hours, every day.")
+    var subtitle: String?
     var showsBenefits = true
 
     var body: some View {
@@ -303,16 +299,18 @@ private struct ProHeader: View {
                     Text(title)
                         .font(.system(.title, design: .rounded, weight: .bold))
                         .multilineTextAlignment(.center)
-                    Text(subtitle)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             if showsBenefits {
                 VStack(alignment: .leading, spacing: 16) {
-                    row("timer", .orange, String(localized: "10 hours a day"), Pro.shared.allowanceDetail)
+                    row("timer", .orange, String(localized: "10 hours a day"))
                     row("iphone.gen3", .blue, String(localized: "On all your devices"), String(localized: "Pro comes with your Apple Account. No sign-in needed."))
                     row("arrow.uturn.backward", .green, String(localized: "Cancel anytime"), String(localized: "Manage it in your Apple Account's Subscriptions."))
                 }
@@ -322,15 +320,17 @@ private struct ProHeader: View {
         .task(id: Account.shared?.token) { await Pro.shared.refreshAllowance() }
     }
 
-    private func row(_ systemImage: String, _ color: Color, _ title: String, _ detail: String) -> some View {
+    private func row(_ systemImage: String, _ color: Color, _ title: String, _ detail: String? = nil) -> some View {
         HStack(alignment: .top, spacing: 14) {
             SettingsIcon(systemImage: systemImage, color: color)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold))
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let detail {
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .accessibilityElement(children: .combine)

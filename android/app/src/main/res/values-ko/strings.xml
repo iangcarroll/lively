@@ -98,7 +98,6 @@
     <string name="finishing_transcript">전송 완료 중</string>
     <string name="first_language">첫 번째 언어</string>
     <string name="fix_what_was_heard">들린 내용 수정</string>
-    <string name="free_limit_signed_in">무료 번역은 내일 다시 이용 가능합니다. Lively Pro는 하루 10시간을 제공합니다.</string>
 
 
     <string name="free_text_limit">오늘의 무료 텍스트 번역 사용량이 모두 소진되었습니다.</string>
@@ -273,7 +272,6 @@
     <string name="transcription_error">전사 오류</string>
     <string name="translate">번역</string>
     <string name="translate_a_photo">사진 번역</string>
-    <string name="translate_for_hours_every_day">매일 몇 시간 동안 번역하세요.</string>
     <string name="translated_to_value">%1$s로 번역됨</string>
     <string name="translation_did_not_finish_tap_to_retry">번역이 완료되지 않았습니다. 탭하여 재시도하세요.</string>
     <string name="translation_failed">번역 실패</string>
@@ -319,4 +317,5 @@
     <string name="sign_in_more_time">로그인하고 무료 시간 늘리기</string>
     <string name="free_time_comparison">로그아웃 시 %1$d분 · 로그인 시 %2$d분</string>
     <string name="free_time_minutes">하루 %1$d분 무료</string>
+    <string name="paywall_free_cloud_minutes">Lively Cloud에서 하루 %1$d분까지 실시간 번역을 무료로 이용할 수 있어요.</string>
 </resources>

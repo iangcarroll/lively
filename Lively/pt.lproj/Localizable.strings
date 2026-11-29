@@ -127,7 +127,6 @@
 "Fix what was heard" = "Corrigir o que foi ouvido";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "Ajusta-se ao volume da sala e ouve apenas pessoas significativamente mais altas que o ruído de fundo.";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "Para áudio offline, baixe as vozes na Biblioteca Offline e selecione Vozes baixadas em Fala para Fala. Escolha o idioma do interlocutor antes de falar. Os downloads do sistema podem continuar após cancelar a preparação.";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "A tradução gratuita estará disponível amanhã. O Lively Pro oferece 10 horas por dia.";
 "Get 10 hours a day" = "Obter 10 horas por dia";
 "Get Started" = "Começar";
 "Handshake timed out" = "Tempo de conexão esgotado";
@@ -329,7 +328,6 @@
 "Transcription error" = "Erro de transcrição";
 "Translate" = "Traduzir";
 "Translate a photo" = "Traduzir uma foto";
-"Translate for hours, every day." = "Traduza por horas, todos os dias.";
 "Translate your audio and text via the [Lively Cloud](%@)." = "Traduza seu áudio e texto via [Lively Cloud](%@).";
 "Translated to %@" = "Traduzido para %@";
 "Translation did not finish. Tap to retry." = "A tradução não foi concluída. Toque para tentar novamente.";
@@ -395,3 +393,4 @@
 "Sign in for more free time" = "Entre para ter mais tempo grátis";
 "%lld min signed out · %lld min signed in" = "%lld min sem entrar · %lld min após entrar";
 "%lld min of free time a day" = "%lld min grátis por dia";
+"Lively Cloud includes %lld min of free live translation per day." = "O Lively Cloud inclui %lld min de tradução ao vivo grátis por dia.";

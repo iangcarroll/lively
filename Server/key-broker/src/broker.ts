@@ -58,6 +58,8 @@ export interface Env {
   PER_INSTALL_MINUTES_PER_DAY: string;
   PER_USER_KEYS_PER_MINUTE: string;
   PER_USER_MINUTES_PER_DAY: string;
+  TTS_INSTALL_MINUTES_PER_DAY: string;
+  TTS_USER_MINUTES_PER_DAY: string;
   PRO_KEYS_PER_MINUTE: string;
   PRO_MINUTES_PER_DAY: string;
   PER_IP_KEYS_PER_MINUTE: string;
@@ -283,9 +285,7 @@ export function issueSonioxKey(request: Request, env: Env, now: number): Promise
 }
 
 /**
- * Text-to-Speech keys for speaking translations aloud. They have the same
- * budgets as listening keys, counted separately, so speaking never eats into
- * listening time.
+ * Text-to-Speech keys for speaking translations aloud have independent daily budgets.
  */
 export function issueSonioxSpeechKey(request: Request, env: Env, now: number): Promise<Response> {
   return issueKey(request, env, now, "tts");
@@ -303,13 +303,13 @@ async function issueKey(request: Request, env: Env, now: number, service: "stt" 
 
   // Keys per minute count 1; minutes per day are tracked in charged seconds.
   const limits = readLimits(env);
-  const policy = plan === "free" ? await allowanceFor(caller, env) : null;
+  const policy = service === "stt" && plan === "free" ? await allowanceFor(caller, env) : null;
   const daySeconds = Math.floor((nextUTCMidnight(now) - now) / 1000);
   const connectSeconds = Math.min(FREE_KEY_CONNECT_SECONDS, limits.keyTTLSeconds);
-  if (policy && service === "stt" && daySeconds <= connectSeconds + 5) {
+  if (policy && daySeconds <= connectSeconds + 5) {
     return error(429, "rate_limited", "Try again later.", secondsUntil(nextUTCMidnight(now), now));
   }
-  const listening = policy && service === "stt" ? await reserveListening(env.DB, caller, Math.floor(now / 86_400_000),
+  const listening = policy ? await reserveListening(env.DB, caller, Math.floor(now / 86_400_000),
     60 * (userHash ? policy.signed_in_minutes : policy.signed_out_minutes),
     Math.min(limits.chargeSeconds, limits.maxSessionSeconds, daySeconds - connectSeconds)) : null;
   if (listening && !listening.seconds && policy) {
@@ -321,8 +321,8 @@ async function issueKey(request: Request, env: Env, now: number, service: "stt" 
     owner:
       plan === "pro"
         ? { perMinute: limits.proKeysPerMinute, perDay: limits.proSecondsPerDay }
-        : { perMinute: limits.userKeysPerMinute, perDay: 60 * policy!.signed_in_minutes },
-    install: { perMinute: limits.installKeysPerMinute, perDay: policy ? 60 * policy.signed_out_minutes : limits.installSecondsPerDay },
+        : { perMinute: limits.userKeysPerMinute, perDay: policy ? 60 * policy.signed_in_minutes : limits.ttsUserSecondsPerDay },
+    install: { perMinute: limits.installKeysPerMinute, perDay: policy ? 60 * policy.signed_out_minutes : limits.ttsInstallSecondsPerDay },
     ip: { perMinute: limits.ipKeysPerMinute, perDay: limits.ipSecondsPerDay },
     globalPerDay: limits.globalKeysPerDay,
   }).filter(c => !listening || c.window !== "day" || c.key.startsWith("ip:"));
@@ -462,9 +462,9 @@ export function readLimits(env: Env) {
     maxSessionSeconds: int(env.MAX_SESSION_SECONDS, "MAX_SESSION_SECONDS"),
     chargeSeconds: int(env.KEY_CHARGE_SECONDS, "KEY_CHARGE_SECONDS"),
     installKeysPerMinute: int(env.PER_INSTALL_KEYS_PER_MINUTE, "PER_INSTALL_KEYS_PER_MINUTE"),
-    installSecondsPerDay: int(env.PER_INSTALL_MINUTES_PER_DAY, "PER_INSTALL_MINUTES_PER_DAY") * 60,
+    ttsInstallSecondsPerDay: int(env.TTS_INSTALL_MINUTES_PER_DAY, "TTS_INSTALL_MINUTES_PER_DAY") * 60,
     userKeysPerMinute: int(env.PER_USER_KEYS_PER_MINUTE, "PER_USER_KEYS_PER_MINUTE"),
-    userSecondsPerDay: int(env.PER_USER_MINUTES_PER_DAY, "PER_USER_MINUTES_PER_DAY") * 60,
+    ttsUserSecondsPerDay: int(env.TTS_USER_MINUTES_PER_DAY, "TTS_USER_MINUTES_PER_DAY") * 60,
     proKeysPerMinute: int(env.PRO_KEYS_PER_MINUTE, "PRO_KEYS_PER_MINUTE"),
     proSecondsPerDay: int(env.PRO_MINUTES_PER_DAY, "PRO_MINUTES_PER_DAY") * 60,
     ipKeysPerMinute: int(env.PER_IP_KEYS_PER_MINUTE, "PER_IP_KEYS_PER_MINUTE"),

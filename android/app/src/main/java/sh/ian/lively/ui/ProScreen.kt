@@ -73,8 +73,6 @@ import sh.ian.lively.model.Pro
  * Lively Pro: subscribe, restore, or see what you have. Pushed from
  * Settings and the account screen, and shown with [limitReached] when a
  * free day's translation time runs out.
- *
- * The allowances here match the key broker's limits in `wrangler.jsonc`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -161,14 +159,12 @@ fun ProScreen(
                                 PillButton(stringResource(R.string.manage_subscription), onClick = { uri.openUri(pro.manageURL) })
                             }
                             account?.hasFreePro == true -> ProHeader(stringResource(R.string.you_have_lively_pro), stringResource(R.string.its_included_free_with_your_account))
-                            // The subtitle says what Pro adds, so the list of
-                            // benefits is left out and the plans stay close.
                             limitReached -> ProHeader(
                                 stringResource(R.string.thats_todays_free_time),
-                                stringResource(R.string.free_limit_signed_in),
+                                paywallAllowanceText(),
                                 showsBenefits = false,
                             )
-                            else -> ProHeader()
+                            else -> ProHeader(subtitle = paywallAllowanceText())
                         }
                     }
                     if (hasPro) {
@@ -318,7 +314,7 @@ private fun PlanCard(offer: Pro.Offer, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ProHeader(title: String = "Lively Pro", subtitle: String = stringResource(R.string.translate_for_hours_every_day), showsBenefits: Boolean = true) {
+private fun ProHeader(title: String = "Lively Pro", subtitle: String?, showsBenefits: Boolean = true) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(
@@ -332,10 +328,10 @@ private fun ProHeader(title: String = "Lively Pro", subtitle: String = stringRes
                 Icon(Icons.Rounded.Star, null, tint = Color.White, modifier = Modifier.size(38.dp))
             }
             Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (showsBenefits) Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Benefit(Icons.Rounded.Timer, Color(0xFFFF9500), stringResource(R.string.ten_hours_a_day), freeAllowanceText())
+            Benefit(Icons.Rounded.Timer, Color(0xFFFF9500), stringResource(R.string.ten_hours_a_day))
             Benefit(Icons.Rounded.Devices, Color(0xFF007AFF), stringResource(R.string.on_all_your_devices), stringResource(R.string.pro_google_account_benefit))
             Benefit(Icons.AutoMirrored.Rounded.Undo, Color(0xFF34C759), stringResource(R.string.cancel_anytime), stringResource(R.string.manage_play_subscription_help))
         }

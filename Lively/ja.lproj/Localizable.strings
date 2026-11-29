@@ -127,7 +127,6 @@
 "Fix what was heard" = "聞き取れた内容を修正";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "周囲の音量に応じて、背景音より明らかに大きな声のみを拾います。";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "オフライン音声を使用するには、[オフライン音声ライブラリ]で音声をダウンロードし、[音声から音声]で[ダウンロード済み音声]を選択してください。会話前に話者の言語を設定してください。準備のキャンセル後もシステムによるダウンロードが続く場合があります。";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "無料翻訳は明日利用可能になります。Lively Proなら1日10時間ご利用いただけます。";
 "Get 10 hours a day" = "1日10時間の利用権を取得";
 "Get Started" = "始める";
 "Handshake timed out" = "ハンドシェイクがタイムアウトしました";
@@ -329,7 +328,6 @@
 "Transcription error" = "文字起こしエラー";
 "Translate" = "翻訳";
 "Translate a photo" = "写真を翻訳";
-"Translate for hours, every day." = "毎日、何時間でも翻訳。";
 "Translate your audio and text via the [Lively Cloud](%@)." = "[Lively Cloud](%@)経由でオーディオとテキストを翻訳します。";
 "Translated to %@" = "%@ に翻訳済み";
 "Translation did not finish. Tap to retry." = "翻訳が完了しませんでした。タップして再試行してください。";
@@ -395,3 +393,4 @@
 "Sign in for more free time" = "サインインして無料時間を増やす";
 "%lld min signed out · %lld min signed in" = "サインイン前は%lld分 · サインイン後は%lld分";
 "%lld min of free time a day" = "1日%lld分無料";
+"Lively Cloud includes %lld min of free live translation per day." = "Lively Cloudでは、リアルタイム翻訳を1日%lld分まで無料で利用できます。";

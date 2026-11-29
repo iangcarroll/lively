@@ -127,7 +127,6 @@
 "Fix what was heard" = "修正聽到的內容";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "根據房間音量調整，僅收錄明顯高於背景音的人聲。";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "離線音訊請至「離線語音庫」下載語音，並在「語音轉語音」中選取已下載的語音。對話前請先選擇說話者的語言。取消準備後，系統可能仍會繼續下載。";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "免費翻譯明天恢復。Lively Pro 每天提供 10 小時。";
 "Get 10 hours a day" = "每天取得 10 小時";
 "Get Started" = "開始使用";
 "Handshake timed out" = "握手逾時";
@@ -329,7 +328,6 @@
 "Transcription error" = "轉錄錯誤";
 "Translate" = "翻譯";
 "Translate a photo" = "翻譯照片";
-"Translate for hours, every day." = "每天數小時持續翻譯。";
 "Translate your audio and text via the [Lively Cloud](%@)." = "透過 [Lively Cloud](%@) 翻譯您的音訊和文字。";
 "Translated to %@" = "已翻譯為 %@";
 "Translation did not finish. Tap to retry." = "翻譯未完成。輕觸以重試。";
@@ -395,3 +393,4 @@
 "Sign in for more free time" = "登入以獲得更多免費時間";
 "%lld min signed out · %lld min signed in" = "未登入 %lld 分鐘 · 已登入 %lld 分鐘";
 "%lld min of free time a day" = "每天免費 %lld 分鐘";
+"Lively Cloud includes %lld min of free live translation per day." = "使用 Lively Cloud，每天可免費即時翻譯 %lld 分鐘。";

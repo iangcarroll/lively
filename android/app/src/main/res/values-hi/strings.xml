@@ -98,7 +98,6 @@
     <string name="finishing_transcript">ट्रांसक्रिप्शन पूर्ण हो रहा है</string>
     <string name="first_language">पहली भाषा</string>
     <string name="fix_what_was_heard">सुने गए को ठीक करें</string>
-    <string name="free_limit_signed_in">कल फिर से फ्री अनुवाद उपलब्ध होगा। Lively Pro आपको प्रतिदिन 10 घंटे देता है।</string>
 
 
     <string name="free_text_limit">आज की मुफ्त टेक्स्ट अनुवाद सीमा पूरी हो गई है।</string>
@@ -273,7 +272,6 @@
     <string name="transcription_error">ट्रांसक्रिप्शन त्रुटि</string>
     <string name="translate">अनुवाद करें</string>
     <string name="translate_a_photo">तस्वीर का अनुवाद करें</string>
-    <string name="translate_for_hours_every_day">हर दिन घंटों तक अनुवाद करें।</string>
     <string name="translated_to_value">%1$s में अनुवादित</string>
     <string name="translation_did_not_finish_tap_to_retry">अनुवाद पूरा नहीं हुआ। पुनः प्रयास करने के लिए टैप करें।</string>
     <string name="translation_failed">अनुवाद विफल</string>
@@ -319,4 +317,5 @@
     <string name="sign_in_more_time">ज़्यादा मुफ़्त समय के लिए साइन इन करें</string>
     <string name="free_time_comparison">बिना साइन इन %1$d मिनट · साइन इन करने पर %2$d मिनट</string>
     <string name="free_time_minutes">रोज़ %1$d मिनट मुफ़्त</string>
+    <string name="paywall_free_cloud_minutes">Lively Cloud पर हर दिन %1$d मिनट मुफ़्त लाइव अनुवाद मिलता है।</string>
 </resources>

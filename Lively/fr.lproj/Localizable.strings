@@ -127,7 +127,6 @@
 "Fix what was heard" = "Corriger ce qui a été entendu";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "S'adapte au niveau sonore de la pièce et ne capte que les voix nettement plus fortes que le bruit ambiant.";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "Pour l'audio hors ligne, téléchargez des voix dans la Bibliothèque de voix hors ligne et sélectionnez Voix téléchargées dans Speech-to-Speech. Choisissez la langue de l'interlocuteur avant de parler. Les téléchargements système peuvent continuer après l'annulation de la préparation.";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "La traduction gratuite sera de nouveau disponible demain. Lively Pro vous donne 10 heures par jour.";
 "Get 10 hours a day" = "Obtenez 10 heures par jour";
 "Get Started" = "Commencer";
 "Handshake timed out" = "Échec de la poignée de main";
@@ -329,7 +328,6 @@
 "Transcription error" = "Erreur de transcription";
 "Translate" = "Traduire";
 "Translate a photo" = "Traduire une photo";
-"Translate for hours, every day." = "Traduisez pendant des heures, chaque jour.";
 "Translate your audio and text via the [Lively Cloud](%@)." = "Traduisez votre audio et texte via le [Lively Cloud](%@).";
 "Translated to %@" = "Traduit en %@";
 "Translation did not finish. Tap to retry." = "La traduction n’est pas terminée. Appuyez pour réessayer.";
@@ -395,3 +393,4 @@
 "Sign in for more free time" = "Se connecter pour avoir plus de temps gratuit";
 "%lld min signed out · %lld min signed in" = "%lld min sans connexion au compte · %lld min avec un compte";
 "%lld min of free time a day" = "%lld min gratuites par jour";
+"Lively Cloud includes %lld min of free live translation per day." = "Avec Lively Cloud, vous avez droit à %lld min de traduction en direct gratuite par jour.";

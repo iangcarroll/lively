@@ -51,6 +51,9 @@
     // Signed-in accounts get these instead of the per-install limits.
     "PER_USER_KEYS_PER_MINUTE": "10",
     "PER_USER_MINUTES_PER_DAY": "30",
+    // Read-aloud has its own budget, independent of the free listening test.
+    "TTS_INSTALL_MINUTES_PER_DAY": "60",
+    "TTS_USER_MINUTES_PER_DAY": "120",
     // Lively Pro: a subscription, or an account with `free_pro`. A fair-use cap.
     "PRO_KEYS_PER_MINUTE": "10",
     "PRO_MINUTES_PER_DAY": "600",

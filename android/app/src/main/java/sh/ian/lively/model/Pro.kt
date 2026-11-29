@@ -70,6 +70,33 @@ class Pro(
         private set
     /** Set when a free day's allowance runs out, so the app can offer Pro. */
     var freeLimitReached by mutableStateOf(false)
+    private var allowance by mutableStateOf<FreeAllowance?>(null)
+    private var allowanceToken by mutableStateOf<String?>(null)
+    val currentAllowance: FreeAllowance? get() = when {
+        isDemo() -> FreeAllowance(5, 30)
+        allowanceToken == account?.token -> allowance
+        else -> null
+    }
+
+    suspend fun refreshAllowance(installID: String) {
+        if (isDemo() || broker == null) return
+        val token = account?.token
+        val policy = FreeAllowance.fetch(broker, installID, token) ?: return
+        if (token == account?.token) {
+            allowanceToken = token
+            allowance = policy
+        }
+    }
+
+    fun reachedListeningLimit(policy: FreeAllowance?, token: String?) {
+        if (token != account?.token) return
+        if (policy != null) {
+            allowanceToken = token
+            allowance = policy
+        }
+        freeLimitReached = true
+    }
+
     /** A demo-mode purchase, so screenshots can show the subscribed state. */
     private var demoSubscribed by mutableStateOf(false)
 

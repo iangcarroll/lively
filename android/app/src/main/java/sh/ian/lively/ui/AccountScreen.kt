@@ -223,7 +223,7 @@ private fun Header(account: Account) {
 }
 
 @Composable
-fun Benefit(icon: ImageVector, color: Color, title: String, detail: String) {
+fun Benefit(icon: ImageVector, color: Color, title: String, detail: String? = null) {
     Row(
         Modifier.semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -231,7 +231,7 @@ fun Benefit(icon: ImageVector, color: Color, title: String, detail: String) {
         SettingsIcon(icon, color)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

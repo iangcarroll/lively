@@ -98,7 +98,6 @@
     <string name="finishing_transcript">Transcriptie afronden</string>
     <string name="first_language">Eerste taal</string>
     <string name="fix_what_was_heard">Gesproken tekst corrigeren</string>
-    <string name="free_limit_signed_in">Gratis vertaling is morgen weer beschikbaar. Lively Pro biedt 10 uur per dag.</string>
 
 
     <string name="free_text_limit">Het dagelijkse quota voor gratis tekstvertalingen is opgebruikt.</string>
@@ -273,7 +272,6 @@
     <string name="transcription_error">Transcriptiefout</string>
     <string name="translate">Vertalen</string>
     <string name="translate_a_photo">Een foto vertalen</string>
-    <string name="translate_for_hours_every_day">Urenlang elke dag vertalen.</string>
     <string name="translated_to_value">Vertaald naar %1$s</string>
     <string name="translation_did_not_finish_tap_to_retry">De vertaling is niet voltooid. Tik om opnieuw te proberen.</string>
     <string name="translation_failed">Vertaling mislukt</string>
@@ -319,4 +317,5 @@
     <string name="sign_in_more_time">Log in voor meer gratis tijd</string>
     <string name="free_time_comparison">Uitgelogd %1$d min · ingelogd %2$d min</string>
     <string name="free_time_minutes">%1$d min gratis per dag</string>
+    <string name="paywall_free_cloud_minutes">Met Lively Cloud krijg je dagelijks %1$d min gratis livevertaling.</string>
 </resources>

@@ -98,7 +98,6 @@
     <string name="finishing_transcript">文字起こしを完了中</string>
     <string name="first_language">第一言語</string>
     <string name="fix_what_was_heard">聞き取れた内容を修正</string>
-    <string name="free_limit_signed_in">無料翻訳は明日利用可能になります。Lively Proなら1日10時間ご利用いただけます。</string>
 
 
     <string name="free_text_limit">本日の無料テキスト翻訳利用枠に達しました。</string>
@@ -273,7 +272,6 @@
     <string name="transcription_error">文字起こしエラー</string>
     <string name="translate">翻訳</string>
     <string name="translate_a_photo">写真を翻訳</string>
-    <string name="translate_for_hours_every_day">毎日、何時間でも翻訳。</string>
     <string name="translated_to_value">%1$s に翻訳済み</string>
     <string name="translation_did_not_finish_tap_to_retry">翻訳が完了しませんでした。タップして再試行してください。</string>
     <string name="translation_failed">翻訳に失敗しました</string>
@@ -319,4 +317,5 @@
     <string name="sign_in_more_time">サインインして無料時間を増やす</string>
     <string name="free_time_comparison">サインイン前は%1$d分 · サインイン後は%2$d分</string>
     <string name="free_time_minutes">1日%1$d分無料</string>
+    <string name="paywall_free_cloud_minutes">Lively Cloudでは、リアルタイム翻訳を1日%1$d分まで無料で利用できます。</string>
 </resources>

@@ -13,6 +13,7 @@ nonisolated final class PaywallTests: XCTestCase {
 
             let subscribe = app.buttons[variant == "A" ? "Subscribe" : "Start free trial"]
             XCTAssertTrue(subscribe.waitForExistence(timeout: 8))
+            assertAllowance(app, minutes: 5)
             attach(app, "Paywall-" + variant)
             let shorter = variant == "C" ? "Weekly" : "Monthly"
             app.buttons.containing(NSPredicate(format: "label CONTAINS %@", shorter)).firstMatch.tap()
@@ -31,6 +32,7 @@ nonisolated final class PaywallTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Start free trial"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["That's today's free time"].exists)
+        assertAllowance(app, minutes: 5)
         attach(app, "Paywall-Limit")
         let signIn = app.buttons["Sign in for more free time"]
         XCTAssertTrue(signIn.isHittable)
@@ -63,7 +65,34 @@ nonisolated final class PaywallTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["That's today's free time"].waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["Sign in for more free time"].exists)
+        assertAllowance(app, minutes: 30)
         attach(app, "Allowance-Signed-In-Limit")
+    }
+
+    @MainActor func testSignedInSettingsAndAssignedLimit() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-LivelyDemo", "YES", "-LivelyPreviewAccount", "signed-in", "-LivelyPaywall", "C", "-AppleLanguages", "(en)"]
+        app.launch()
+        app.buttons["conversationMenu"].tap()
+        app.buttons["conversationSettings"].tap()
+        app.buttons.containing(.staticText, identifier: "Lively Pro").firstMatch.tap()
+        assertAllowance(app, minutes: 30)
+        attach(app, "Paywall-Signed-In")
+        app.terminate()
+
+        let assignedMinutes = 3
+        app.launchArguments = ["-LivelyDemo", "YES", "-LivelyPreviewAccount", "signed-out", "-LivelyLimit", "YES", "-LivelyPaywall", "C",
+                               "-LivelyPreviewFreeMinutes", String(assignedMinutes), "-AppleLanguages", "(en)"]
+        app.launch()
+        assertAllowance(app, minutes: assignedMinutes)
+        attach(app, "Paywall-Assigned-Limit")
+    }
+
+    @MainActor private func assertAllowance(_ app: XCUIApplication, minutes: Int) {
+        let expected = "Lively Cloud includes \(minutes) min of free live translation per day."
+        XCTAssertTrue(app.staticTexts[expected].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "min of free live translation")).count, 1)
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "min signed out")).firstMatch.exists)
     }
 
     @MainActor func testAssignedAllowanceInOnboarding() {

@@ -98,7 +98,6 @@
     <string name="finishing_transcript">إنهاء النص</string>
     <string name="first_language">اللغة الأولى</string>
     <string name="fix_what_was_heard">إصلاح ما تم سماعه</string>
-    <string name="free_limit_signed_in">ستتوفر الترجمة المجانية مجدداً غداً. يمنحك Lively Pro 10 ساعات يومياً.</string>
 
 
     <string name="free_text_limit">استُنفدت ترجمات النصوص المجانية لهذا اليوم.</string>
@@ -273,7 +272,6 @@
     <string name="transcription_error">خطأ في النسخ</string>
     <string name="translate">ترجمة</string>
     <string name="translate_a_photo">ترجمة صورة</string>
-    <string name="translate_for_hours_every_day">ترجم لساعات، كل يوم.</string>
     <string name="translated_to_value">مترجم إلى %1$s</string>
     <string name="translation_did_not_finish_tap_to_retry">لم تكتمل الترجمة. اضغط لإعادة المحاولة.</string>
     <string name="translation_failed">فشلت الترجمة</string>
@@ -319,4 +317,5 @@
     <string name="sign_in_more_time">سجّل الدخول للحصول على وقت مجاني إضافي</string>
     <string name="free_time_comparison">%1$d د دون تسجيل الدخول · %2$d د بعد تسجيل الدخول</string>
     <string name="free_time_minutes">%1$d د مجانًا يوميًا</string>
+    <string name="paywall_free_cloud_minutes">يتيح لك Lively Cloud الترجمة الفورية مجانًا لمدة %1$d د يوميًا.</string>
 </resources>

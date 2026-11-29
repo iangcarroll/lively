@@ -25,10 +25,29 @@ final class Pro {
 
     private var allowance: FreeAllowance?
     private var allowanceToken: String?
+    private var currentAllowance: FreeAllowance? {
+        if Self.isDemo { return .preview }
+        return allowanceToken == Account.shared?.token ? allowance : nil
+    }
+
     var allowanceDetail: String {
-        if Self.isDemo { return FreeAllowance.preview.detail }
-        if allowanceToken == Account.shared?.token, let allowance { return allowance.detail }
-        return String(localized: "Daily free translation time")
+        currentAllowance?.detail ?? String(localized: "Daily free translation time")
+    }
+
+    var paywallAllowance: String? {
+        guard let currentAllowance else { return nil }
+        let signedIn = Self.isDemo ? Account.shared?.isSignedIn == true : Account.shared?.token != nil
+        let minutes = currentAllowance.minutes(signedIn: signedIn)
+        return String(localized: "Lively Cloud includes \(minutes) min of free live translation per day.")
+    }
+
+    func reachedListeningLimit(_ policy: FreeAllowance?, token: String?) {
+        guard Account.shared?.token == token else { return }
+        if let policy {
+            allowance = policy
+            allowanceToken = token
+        }
+        freeLimitReached = true
     }
     func refreshAllowance() async {
         guard !Self.isDemo else { return }

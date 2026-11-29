@@ -1,6 +1,7 @@
 package sh.ian.lively.net
 
 import sh.ian.lively.support.localizedBrokerMessage
+import sh.ian.lively.model.FreeAllowance
 import sh.ian.lively.R
 import sh.ian.lively.support.modelString
 import kotlinx.coroutines.CoroutineStart
@@ -52,7 +53,7 @@ class SonioxKeyProvider(
         /** The current Lively Pro purchase's Google Play token. */
         val playPurchaseToken: String?
         val allowsSpare: Boolean get() = true
-        fun freeLimitReached()
+        fun freeLimitReached(policy: FreeAllowance?, token: String?)
     }
 
     /** A key and where to use it. */
@@ -220,7 +221,7 @@ class SonioxKeyProvider(
                 // A per-minute limit clears quickly; reconnecting with backoff gets past it.
                 response.code == 429 && body?.string("plan") == null && retryAfter <= 60 -> IOException(modelString(R.string.rate_limited) { "Rate limited" })
                 response.code == 429 && body?.string("plan") == "free" && endpoint == this.endpoint && body.string("limit_scope") != "network" -> {
-                    identity.freeLimitReached()
+                    identity.freeLimitReached(body["allowance"]?.let { FreeAllowance.decode(it.toString()) }, token)
                     SocketSetupException(message ?: modelString(R.string.todays_free_translation_time_is_used_up) { "Today's free translation time is used up." })
                 }
                 response.code in setOf(400, 403, 429, 503) ->

@@ -228,6 +228,41 @@ describe("signed-in keys", () => {
     expect((await issueSonioxKey(keyRequest(token), policy, NOW + 86_400_000)).status).toBe(200);
   });
 
+  it.each([false, true])("isolates read-aloud from the live allowance and its report (signed in: %s)", async (signedIn) => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    const token = signedIn ? (await signIn()).token : undefined;
+    const request = keyRequest(token);
+    const endpoint = (path: string) => new Request("https://broker.test" + path, request);
+    await local.DB.prepare("UPDATE allowance_settings SET active=1, id='speech', percent=100, signed_out_minutes=1, signed_in_minutes=2").run();
+    try {
+      const config = { ...local, TTS_INSTALL_MINUTES_PER_DAY: "4", TTS_USER_MINUTES_PER_DAY: "6" };
+      const readAloud = () => worker.fetch(endpoint("/v1/soniox/tts-key"), config);
+      const live = () => worker.fetch(endpoint("/v1/soniox/key"), config);
+      const policy = await (await worker.fetch(endpoint("/v1/allowance"), config)).json<{
+        experiment: string; signed_out_minutes: number; signed_in_minutes: number;
+      }>();
+      const playbackSeconds = 60 * Number(signedIn ? config.TTS_USER_MINUTES_PER_DAY : config.TTS_INSTALL_MINUTES_PER_DAY);
+      const playbackKeys = playbackSeconds / Number(config.KEY_CHARGE_SECONDS);
+      for (let i = 0; i < playbackKeys; i++) {
+        const speech = await readAloud();
+        expect(speech.status).toBe(200);
+        expect(await speech.json()).toMatchObject({allowance: null});
+      }
+      expect((await readAloud()).status).toBe(429);
+      const report = local.DB.prepare("SELECT * FROM allowance_results WHERE experiment=? AND tier=?")
+        .bind(policy.experiment, signedIn ? "signed-in" : "signed-out");
+      expect(await report.first()).toBeNull();
+      const grant = await live();
+      expect(await grant.json()).toMatchObject({max_session_seconds: 60 * (signedIn ? policy.signed_in_minutes : policy.signed_out_minutes)});
+      const denial = await live();
+      expect(denial.status).toBe(429);
+      expect(await denial.json()).toMatchObject({limit_scope: "listening", allowance: policy});
+      expect(await report.first()).toMatchObject({listeners: 1, reached_limit: 1});
+    } finally {
+      await local.DB.prepare("UPDATE allowance_settings SET active=0").run();
+    }
+  });
+
   it("charges the account instead of the install", async () => {
     const { token, user } = await signIn();
     const response = await worker.fetch(keyRequest(token), local);

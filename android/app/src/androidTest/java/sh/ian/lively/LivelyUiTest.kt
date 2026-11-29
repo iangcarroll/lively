@@ -213,6 +213,12 @@ class LivelyUiTest {
         waitForText("Enter the code we emailed to")
         compose.onNodeWithContentDescription("6-digit code").performTextInput("123456")
         waitForText("You're signed in")
+        compose.onNodeWithText(context.getString(R.string.get_10_hours_a_day)).performClick()
+        val allowance = context.getString(R.string.paywall_free_cloud_minutes, 30)
+        waitForText(allowance)
+        compose.onNodeWithText(allowance).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.paywall_free_cloud_minutes, 5)).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Sign out").performClick()
         compose.onAllNodesWithText("Sign out")[1].performClick()
         waitForText("Sign in to Lively")
@@ -242,6 +248,7 @@ class LivelyUiTest {
         compose.onNodeWithText(context.getString(R.string.settings)).performClick()
         waitForText(context.getString(R.string.upgrade))
         compose.onNodeWithText(context.getString(R.string.upgrade)).performClick()
+        assertSignedOutPaywallAllowance()
         // Both plans and Subscribe are on screen without scrolling.
         waitForText(context.getString(R.string.yearly))
         compose.onNodeWithText(context.getString(R.string.yearly)).assertIsDisplayed()
@@ -268,6 +275,7 @@ class LivelyUiTest {
         launch("LivelyDemo", "LivelyLimit")
         waitForText("That's today's free time")
         compose.onNodeWithText("Today's free translation time is used up.").assertDoesNotExist()
+        assertSignedOutPaywallAllowance()
         compose.onNodeWithText("Get Lively Pro").assertDoesNotExist()
         compose.onNodeWithText("Sign in for more free time").assertIsDisplayed()
         compose.onNodeWithTag("plan-year").assertIsSelected()
@@ -276,6 +284,12 @@ class LivelyUiTest {
         compose.waitUntilAtLeastOneExists(hasContentDescription("Start listening"), 5_000)
         compose.waitUntilDoesNotExist(hasText("That's today's free time"), 5_000)
         compose.onNodeWithText("Today's free translation time is used up.").assertDoesNotExist()
+    }
+
+    private fun assertSignedOutPaywallAllowance() {
+        compose.onNodeWithText(context.getString(R.string.paywall_free_cloud_minutes, 5)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.paywall_free_cloud_minutes, 30)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.free_time_comparison, 5, 30)).assertDoesNotExist()
     }
 
     @Test fun languagesSheetOpensFromTheFaceToFaceTag() {

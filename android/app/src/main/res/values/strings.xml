@@ -99,7 +99,6 @@
     <string name="finishing_transcript">Finishing transcript</string>
     <string name="first_language">First language</string>
     <string name="fix_what_was_heard">Fix what was heard</string>
-    <string name="free_limit_signed_in">Free translation is back tomorrow. Lively Pro gives you 10 hours a day.</string>
 
 
     <string name="free_text_limit">Today\'s free text translations are used up.</string>
@@ -274,7 +273,6 @@
     <string name="transcription_error">Transcription error</string>
     <string name="translate">Translate</string>
     <string name="translate_a_photo">Translate a photo</string>
-    <string name="translate_for_hours_every_day">Translate for hours, every day.</string>
     <string name="translated_to_value">Translated to %1$s</string>
     <string name="translation_did_not_finish_tap_to_retry">Translation did not finish. Tap to retry.</string>
     <string name="translation_failed">Translation failed</string>
@@ -320,4 +318,5 @@
     <string name="sign_in_more_time">Sign in for more free time</string>
     <string name="free_time_comparison">%1$d min signed out · %2$d min signed in</string>
     <string name="free_time_minutes">%1$d min of free time a day</string>
+    <string name="paywall_free_cloud_minutes">Lively Cloud includes %1$d min of free live translation per day.</string>
 </resources>

@@ -98,7 +98,6 @@
     <string name="finishing_transcript">Завершение транскрипции</string>
     <string name="first_language">Первый язык</string>
     <string name="fix_what_was_heard">Исправить распознанное</string>
-    <string name="free_limit_signed_in">Бесплатный перевод будет доступен завтра. Lively Pro даёт 10 часов в день.</string>
 
 
     <string name="free_text_limit">Лимит бесплатных текстовых переводов на сегодня исчерпан.</string>
@@ -273,7 +272,6 @@
     <string name="transcription_error">Ошибка транскрипции</string>
     <string name="translate">Перевести</string>
     <string name="translate_a_photo">Перевести фото</string>
-    <string name="translate_for_hours_every_day">Переводите часами каждый день.</string>
     <string name="translated_to_value">Переведено на %1$s</string>
     <string name="translation_did_not_finish_tap_to_retry">Перевод не завершён. Нажмите, чтобы повторить.</string>
     <string name="translation_failed">Ошибка перевода</string>
@@ -319,4 +317,5 @@
     <string name="sign_in_more_time">Войдите, чтобы получить больше бесплатного времени</string>
     <string name="free_time_comparison">%1$d мин без входа · %2$d мин после входа</string>
     <string name="free_time_minutes">%1$d мин бесплатно в день</string>
+    <string name="paywall_free_cloud_minutes">В Lively Cloud вам доступно %1$d мин бесплатного перевода в реальном времени в день.</string>
 </resources>

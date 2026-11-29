@@ -23,8 +23,7 @@ with a Text-to-Speech key for speech-to-speech mode: `usage_type` `tts_rt`, not
 single-use (one connection opens a stream per sentence),
 `max_session_duration_seconds` 120, and `websocket_url`/`regions` pointing at
 `wss://tts-rt[.jp].soniox.com/tts-websocket`. Its keys are counted under a
-separate `tts:` prefix with the same limits, so speaking never uses up
-listening time.
+separate `tts:` prefix with independent daily budgets.
 
 For each request the Worker calls Soniox's
 `POST https://api[.<region>].soniox.com/v1/auth/temporary-api-key` with:
@@ -79,6 +78,8 @@ limits cap what that costs:
 | `PER_IP_MINUTES_PER_DAY` | 1440 | listening minutes per IP per UTC day (anonymous only) |
 | `PER_USER_KEYS_PER_MINUTE` | 10 | keys per account per minute |
 | `PER_USER_MINUTES_PER_DAY` | 30 | listening minutes per account per UTC day |
+| `TTS_INSTALL_MINUTES_PER_DAY` | 60 | read-aloud minutes per free install per UTC day |
+| `TTS_USER_MINUTES_PER_DAY` | 120 | read-aloud minutes per free account per UTC day |
 | `PRO_KEYS_PER_MINUTE` | 10 | keys per Pro subscription or account per minute |
 | `PRO_MINUTES_PER_DAY` | 600 | listening minutes per Pro subscription or account per UTC day |
 | `GLOBAL_KEYS_PER_DAY` | 100000 | keys for everyone per UTC day |
@@ -99,7 +100,9 @@ installation and 30 minutes to a signed-in account by default. A signed-in
 account shares its budget across devices. Signing in carries that device’s
 anonymous listening into the account’s day. Signed-out listening on the same
 device also counts previous signed-in use. Pro retains its existing fair-use
-budget. Text requests and spoken readback have separate provider limits.
+budget. Only Lively-funded live listening uses this allowance. On-device translation
+and personal provider keys bypass it. Text requests and spoken readback have
+separate provider limits.
 
 The broker reserves at most `KEY_CHARGE_SECONDS` per single-use free listening
 key and sets the provider's maximum connection duration to the exact grant.
@@ -110,7 +113,7 @@ listening. Pro clients can continue prewarming and refreshing spare keys.
 
 Clients read `POST /v1/allowance` with their installation ID and optional
 account bearer token. Reading a limit spends no time. The same policy is
-returned on free key issuance and daily exhaustion. The app opens the Pro
+returned on free listening key issuance and daily exhaustion. The app opens the Pro
 paywall on exhaustion and offers sign-in to signed-out users.
 
 The defaults are configured through `PER_INSTALL_MINUTES_PER_DAY` and

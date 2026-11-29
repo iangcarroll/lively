@@ -18,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import sh.ian.lively.model.FreeAllowance
 import sh.ian.lively.model.Account
 import sh.ian.lively.model.ChineseScript
 import sh.ian.lively.model.Language
@@ -54,7 +55,12 @@ class BrokerClientTest {
         override fun accountTokenRejected(token: String) { rejected += token; accountToken = null }
         override var playPurchaseToken: String? = null
         var limitReached = false
-        override fun freeLimitReached() { limitReached = true }
+        var policy: FreeAllowance? = null
+        override fun freeLimitReached(policy: FreeAllowance?, token: String?) {
+            assertEquals(accountToken, token)
+            this.policy = policy
+            limitReached = true
+        }
     }
 
     /** Like the app's MainScope: one failed fetch doesn't fail its siblings or the test. */
@@ -111,6 +117,22 @@ class BrokerClientTest {
             assertEquals("Today's free translation time is used up.", e.message)
         }
         assertTrue(identity.limitReached)
+    }
+
+    @Test fun listeningDenialCarriesTheAssignedLimitAndReadAloudDoesNotUpsell() = runTest {
+        val policy = FreeAllowance(3, 17, "test")
+        val denial = json(429, """{"message":"Time used","plan":"free","limit_scope":"listening","allowance":{"signed_out_minutes":3,"signed_in_minutes":17,"experiment":"test"}}""")
+        for (token in listOf(null, "account")) {
+            val identity = Identity().apply { accountToken = token }
+            val keys = provider(identity)
+            server.enqueue(denial)
+            assertTrue(runCatching { keys.takeSpeechKey() }.exceptionOrNull() is SocketSetupException)
+            assertFalse(identity.limitReached)
+            server.enqueue(denial)
+            assertTrue(runCatching { keys.takeKey() }.exceptionOrNull() is SocketSetupException)
+            assertTrue(identity.limitReached)
+            assertEquals(policy.minutes(token != null), identity.policy?.minutes(token != null))
+        }
     }
 
     @Test fun aPerMinuteLimitIsRetried() = runTest {

@@ -127,7 +127,6 @@
 "Fix what was heard" = "Fix what was heard";
 "Follows how loud the room is, and only hears people noticeably louder than the background." = "Follows how loud the room is, and only hears people noticeably louder than the background.";
 "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation." = "For offline audio, download voices in the Offline Voice Library and select Downloaded voices in Speech-to-Speech. Choose the speaker's language before talking. System downloads may continue after you cancel preparation.";
-"Free translation is back tomorrow. Lively Pro gives you 10 hours a day." = "Free translation is back tomorrow. Lively Pro gives you 10 hours a day.";
 "Get 10 hours a day" = "Get 10 hours a day";
 "Get Started" = "Get Started";
 "Handshake timed out" = "Handshake timed out";
@@ -329,7 +328,6 @@
 "Transcription error" = "Transcription error";
 "Translate" = "Translate";
 "Translate a photo" = "Translate a photo";
-"Translate for hours, every day." = "Translate for hours, every day.";
 "Translate your audio and text via the [Lively Cloud](%@)." = "Translate your audio and text via the [Lively Cloud](%@).";
 "Translated to %@" = "Translated to %@";
 "Translation did not finish. Tap to retry." = "Translation did not finish. Tap to retry.";
@@ -395,3 +393,4 @@
 "Sign in for more free time" = "Sign in for more free time";
 "%lld min signed out · %lld min signed in" = "%lld min signed out · %lld min signed in";
 "%lld min of free time a day" = "%lld min of free time a day";
+"Lively Cloud includes %lld min of free live translation per day." = "Lively Cloud includes %lld min of free live translation per day.";

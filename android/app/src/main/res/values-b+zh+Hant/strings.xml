@@ -98,7 +98,6 @@
     <string name="finishing_transcript">正在完成轉錄</string>
     <string name="first_language">第一語言</string>
     <string name="fix_what_was_heard">修正聽到的內容</string>
-    <string name="free_limit_signed_in">免費翻譯明天恢復。Lively Pro 每天提供 10 小時。</string>
 
 
     <string name="free_text_limit">今日免費文字翻譯額度已用完。</string>
@@ -273,7 +272,6 @@
     <string name="transcription_error">轉錄錯誤</string>
     <string name="translate">翻譯</string>
     <string name="translate_a_photo">翻譯照片</string>
-    <string name="translate_for_hours_every_day">每天數小時持續翻譯。</string>
     <string name="translated_to_value">已翻譯為 %1$s</string>
     <string name="translation_did_not_finish_tap_to_retry">翻譯未完成。輕觸以重試。</string>
     <string name="translation_failed">翻譯失敗</string>
@@ -319,4 +317,5 @@
     <string name="sign_in_more_time">登入以獲得更多免費時間</string>
     <string name="free_time_comparison">未登入 %1$d 分鐘 · 已登入 %2$d 分鐘</string>
     <string name="free_time_minutes">每天免費 %1$d 分鐘</string>
+    <string name="paywall_free_cloud_minutes">使用 Lively Cloud，每天可免費即時翻譯 %1$d 分鐘。</string>
 </resources>

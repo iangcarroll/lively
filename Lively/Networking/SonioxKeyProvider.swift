@@ -185,7 +185,7 @@ final class SonioxKeyProvider {
             // A per-minute limit clears quickly; reconnecting with backoff gets past it.
             case 429 where brokerError?.plan == nil && retryAfter <= 60: throw URLError(.resourceUnavailable)
             case 429 where brokerError?.plan == "free" && endpoint == self.endpoint && brokerError?.limit_scope != "network":
-                Pro.shared.freeLimitReached = true
+                Pro.shared.reachedListeningLimit(brokerError?.allowance, token: token)
                 throw SocketSetupError.fail(message ?? String(localized: "Today's free translation time is used up."))
             case 400, 403, 429, 503:
                 throw SocketSetupError.fail(message ?? String(localized: "Lively's key service turned down the request."))
@@ -233,5 +233,6 @@ final class SonioxKeyProvider {
         /// On a daily limit: "free" or "pro".
         let plan: String?
         let limit_scope: String?
+        let allowance: FreeAllowance?
     }
 }

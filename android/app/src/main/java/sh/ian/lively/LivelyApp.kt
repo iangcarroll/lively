@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import sh.ian.lively.model.FreeAllowance
 import sh.ian.lively.model.Account
 import sh.ian.lively.model.AppSettings
 import sh.ian.lively.model.Language
@@ -73,7 +74,7 @@ class LivelyApp : Application() {
             override fun accountTokenRejected(token: String) { account?.tokenWasRejected(token) }
             override val playPurchaseToken get() = pro.purchaseToken
             override val allowsSpare get() = pro.isPro
-            override fun freeLimitReached() { pro.freeLimitReached = true }
+            override fun freeLimitReached(policy: FreeAllowance?, token: String?) = pro.reachedListeningLimit(policy, token)
         }
 
         /** Null when the build has no key broker, so Soniox needs a key entered in Settings. */

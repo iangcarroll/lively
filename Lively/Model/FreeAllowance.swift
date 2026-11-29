@@ -14,9 +14,13 @@ struct FreeAllowance: Decodable {
         return FreeAllowance(signed_out_minutes: 5, signed_in_minutes: 30, experiment: nil)
     }
 
+    func minutes(signedIn: Bool) -> Int {
+        signedIn ? signed_in_minutes : signed_out_minutes
+    }
+
     var detail: String {
         if experiment != nil {
-            let minutes = Account.shared?.isSignedIn == true ? signed_in_minutes : signed_out_minutes
+            let minutes = minutes(signedIn: Account.shared?.isSignedIn == true)
             return String(localized: "\(minutes) min of free time a day")
         }
         return String(localized: "\(signed_out_minutes) min signed out · \(signed_in_minutes) min signed in")
