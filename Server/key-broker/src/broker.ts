@@ -89,7 +89,7 @@ export interface Env {
   /** App Store environments whose transactions count: Production, and Sandbox for TestFlight. */
   APP_STORE_ENVIRONMENTS: string;
   APPLE_ADS_CAMPAIGN_IDS: string;
-  /** Optional Worker secret containing the read-only Apple Ads OAuth client configuration. */
+  /** Optional Worker secret containing the Apple Ads OAuth client used for keyword reporting. */
   APPLE_ADS_REPORTING?: string;
   /** Tests only: trust this root (base64 DER) instead of Apple's. */
   APP_STORE_TEST_ROOT?: string;

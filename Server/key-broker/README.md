@@ -561,13 +561,16 @@ through the Apple Ads Platform API when reporting credentials are configured.
 It caches the bid term and match type, which also names earlier cohorts.
 Add new Lively campaign IDs to `APPLE_ADS_CAMPAIGN_IDS` before enabling delivery.
 
-For automatic name lookup, grant an API user **API Read Only** for Lively’s
-campaign group and register its P-256 public key in Apple Ads. Configure the
+For automatic name lookup, **API Read Only** for Lively’s campaign group is
+sufficient. The production client uses the authorized **API Manager** role.
+Register the API user’s P-256 public key in Apple Ads. Configure the
 broker Worker secret `APPLE_ADS_REPORTING` as a JSON object with `adAccountId`,
 `clientId`, `teamId`, `keyId` and `privateKey`. The private key must be PEM
 PKCS#8 (`BEGIN PRIVATE KEY`). Supply the secret on stdin to
 `npx wrangler secret put APPLE_ADS_REPORTING`. The broker signs short-lived
-client assertions and only asks Apple for matching keyword IDs. Installs and
+client assertions and only asks Apple for matching keyword IDs. The main-branch
+deployment can also install the JSON from a GitHub Actions secret of the same
+name. Cloudflare retains the binding on subsequent deployments. Installs and
 first payments are recorded independently of this job.
 [Apple Ads API access](https://ads.apple.com/app-store/help/campaigns/0022-use-the-apple-ads-platform-api) · [Keyword queries](https://developer.apple.com/documentation/apple-ads-platform-api/post-keywords-query)
 
