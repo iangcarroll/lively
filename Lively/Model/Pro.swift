@@ -139,10 +139,17 @@ final class Pro {
                 return .unavailable(String(localized: "Couldn't reach the App Store. Check your connection and try again."))
             }
             if catalog.count == Self.productIDs.count, !isPro,
-               case .verified(let app) = try? await AppTransaction.shared, app.environment == .production,
-               let data = await Paywall.request("assign", placement: placement, eligible: catalog.contains(where: \.freeWeek),
-                                                    currency: catalog.first?.product?.priceFormatStyle.currencyCode),
-               let remote = try? JSONDecoder().decode(Paywall.self, from: data) { assignment = remote }
+               case .verified(let app) = try? await AppTransaction.shared {
+                if app.environment == .sandbox {
+                    // TestFlight and App Review can purchase both new products without joining a live experiment.
+                    assignment = Paywall.sandbox
+                } else if app.environment == .production,
+                          let data = await Paywall.request("assign", placement: placement, eligible: catalog.contains(where: \.freeWeek),
+                                                           currency: catalog.first?.product?.priceFormatStyle.currencyCode),
+                          let remote = try? JSONDecoder().decode(Paywall.self, from: data) {
+                    assignment = remote
+                }
+            }
         }
         let (offers, enrolled) = assignment.resolve(catalog)
         let reference = enrolled && !Self.isDemo ? assignment.reference : nil
