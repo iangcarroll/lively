@@ -86,6 +86,42 @@ func canvas(_ width:Int,_ height:Int,_ output:String,_ draw:()->Void) {
     try! rep.representation(using:.png,properties:[:])!.write(to:url)
     print(output)
 }
+// The staged travel set is independent of the running screenshot-order test.
+if CommandLine.arguments.contains("--travel") {
+    let destination = "AppStore/travel/\(locale ?? "en-US")"
+    let raw = destination + "/captures/"
+    let placed = destination + "/iphone-61/"
+    let panels = [
+        ("face", "01-face-to-face", "Talk face to face\non one phone."),
+        ("transcript", "02-read-the-reply", "Read the reply\nin both languages."),
+    ]
+    for (capture, filename, headline) in panels {
+        canvas(1206, 2622, placed + filename + ".png") {
+            let dark = capture == "face"
+            rect(0, 0, W, H, dark ? ink : cream)
+            text("LIVELY", 76, 85, 600, 37, dark ? .white : violet, "Bold")
+            text(headline, 72, 195, 1080, locale == nil ? 108 : 91, dark ? .white : ink, "Bold")
+            let screen = NSRect(x: 139, y: 525, width: 928, height: 928 * H / W)
+            rect(screen.minX - 8, screen.minY - 8, screen.width + 16, screen.height + 16, dark ? violet : ink, 74)
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(roundedRect: screen, xRadius: 65, yRadius: 65).addClip()
+            image(raw + capture + ".png", screen)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+    canvas(1920, 1280, destination + "/search-results.png") {
+        let source = NSImage(contentsOfFile: root.appendingPathComponent(raw + "transcript.png").path)!
+        let cg = source.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+        let sourcePixel = NSBitmapImageRep(cgImage: cg).colorAt(x: 10, y: 150)!
+        rect(0, 0, 1920, 1280, sourcePixel)
+        let width: CGFloat = 1410
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(rect: NSRect(x: 0, y: 45, width: 1920, height: 1235)).addClip()
+        image(raw + "transcript.png", NSRect(x: (1920 - width) / 2, y: -370, width: width, height: width * H / W))
+        NSGraphicsContext.restoreGraphicsState()
+    }
+    exit(0)
+}
 // Use the captured screen's aspect ratio so the two Duo displays keep their
 // native geometry. These panels show the app directly without a device bezel.
 func duoScreen(_ name: String, centeredIn width: CGFloat, top: CGFloat, height: CGFloat) {

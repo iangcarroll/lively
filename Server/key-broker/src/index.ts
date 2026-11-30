@@ -3,6 +3,7 @@ export { StaffBids } from "./staff/bids";
 export { StaffReports } from "./staff/reports";
 import { playNotification } from "./play";
 import { paywall } from "./paywall";
+import { homepage } from "./homepage";
 import { getAllowance } from "./allowances";
 import { DAY_MS, recordAppUsage } from "./app-usage";
 import { attributeAppleAds } from "./apple-ads";
@@ -118,7 +119,8 @@ export default {
     }
     if (url.pathname === "/healthz") return json(200, { ok: true });
     if (url.pathname === "/privacy") return html(privacy);
-    if (url.pathname === "/" || url.pathname === "/support") return html(support);
+    if (url.pathname === "/") return html(homepage);
+    if (url.pathname === "/support") return html(support);
     if (url.pathname === "/terms") return html(terms);
     if (url.pathname === "/delete-account") return html(accountDeletion, true);
     if (url.pathname === "/delete-account.js") {

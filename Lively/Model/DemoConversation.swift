@@ -7,7 +7,24 @@ import Foundation
 /// It feeds the same events Voxtral sends through the real pipeline, so turn
 /// handling and translation behave as they do live.
 final class DemoConversation {
-    static let script: [(String, String)] = [
+    static let script: [(String, String)] = {
+        switch UserDefaults.standard.string(forKey: "LivelyDemoDestination") {
+        case "kyoto":
+            return [
+                ("Which platform does it leave from?", "何番ホームから出ますか？"),
+                ("三番ホームです。次の電車は十時に出ます。", "Platform three. The next train leaves at ten."),
+            ]
+        case "taipei":
+            return [
+                ("Can I buy a ticket here?", "我可以在這裡買票嗎？"),
+                ("可以，售票機就在你右邊。", "Yes, the ticket machine is on your right."),
+            ]
+        default:
+            return airportBus
+        }
+    }()
+
+    private static let airportBus: [(String, String)] = [
         ("Hi! Is this the right place for the bus to the airport?", "你好！这里是去机场的公交车站吗？"),
         ("是的，就在这里。不过下一班车大概二十分钟以后才到。", "Yes, it's right here. But the next bus won't come for about twenty minutes."),
         ("Twenty minutes is fine. Do I pay on the bus or buy a ticket first?", "二十分钟没问题。我是在车上付钱，还是要先买票？"),

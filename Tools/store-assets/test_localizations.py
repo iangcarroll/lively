@@ -31,6 +31,17 @@ class LocalizedListingTests(unittest.TestCase):
                 self.assertTrue(0 < len(description.strip()) <= 4000)
                 self.assertIn(values["Privacy Policy URL"], description)
 
+    def test_travel_assets_fit_their_store_placements(self):
+        for locale in ("en-US", "ja", "zh-Hant"):
+            with self.subTest(locale=locale):
+                root = STORE / "travel" / locale
+                for position, layout in ((1, "face"), (2, "transcript")):
+                    capture = png_dimensions(root / "captures" / f"{layout}.png")
+                    panel, = (root / "iphone-61").glob(f"{position:02d}-*.png")
+                    self.assertEqual(capture, (1206, 2622))
+                    self.assertEqual(png_dimensions(panel), capture)
+                self.assertEqual(png_dimensions(root / "search-results.png"), (1920, 1280))
+
     def test_localized_sets_match_supported_device_placements(self):
         def placements(root):
             return {p.relative_to(root): png_dimensions(p) for p in root.glob("*/*.png")}
