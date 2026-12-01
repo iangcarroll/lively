@@ -565,7 +565,8 @@ secret, `CLOUDFLARE_API_TOKEN`:
 2. `gh secret set CLOUDFLARE_API_TOKEN --repo iangcarroll/lively` and paste
    it.
 
-To deploy without a push, use Actions › Deploy key broker › Run workflow.
+A push to `main` deploys the broker and then the staff console. To deploy
+without a push, use Actions › Deploy key broker › Run workflow.
 
 ### By hand
 
@@ -760,9 +761,10 @@ user IDs or payment details. Subscription history is kept indefinitely.
    approved staff member's Access user UUID.
 2. Apply the broker migrations and deploy the broker through its existing
    workflow to publish the named RPC service.
-3. Once the broker deployment succeeds, run the **Deploy key broker** workflow
-   on `main` with target `staff` to deploy the separate UI using the existing
-   deployment credential. An unconfigured UI
+3. Every push to `main` deploys the separate UI right after the broker
+   deployment succeeds, using the existing deployment credential. To deploy
+   only the UI, run the **Deploy key broker** workflow on `main` with target
+   `staff`. An unconfigured UI
    denies all requests. Its workers.dev route and version preview URLs are
    disabled.
 4. Use `npx wrangler secret put NAME --config wrangler.staff.jsonc` for

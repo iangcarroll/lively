@@ -85,9 +85,16 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/lively-review-secrets.json"
 
+  # Runs after the broker on every push to main, because the console reads the
+  # broker's tables and calls its StaffReports RPC. A manual run with target
+  # staff deploys only the console (the broker job is then skipped).
   deploy-staff:
-    needs: test
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'staff'
+    needs: [test, deploy]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.test.result == 'success' &&
+      (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'staff'))
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

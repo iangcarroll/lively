@@ -206,11 +206,6 @@ export class StaffReports extends WorkerEntrypoint<Env> {
     return this.withCharges(rows.results);
   }
 
-  /** For the staff console deployed before subscription history; remove once it is redeployed. */
-  async recentSubscriptions(): Promise<Subscription[]> {
-    return (await this.subscriptions({ store: null, status: null, page: 1 })).rows.slice(0, 20);
-  }
-
   /** The first subscription matching a store reference. */
   async subscription(reference: string): Promise<Subscription | null> {
     return (await this.findSubscriptions(reference))[0] ?? null;
