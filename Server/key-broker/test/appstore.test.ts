@@ -98,10 +98,11 @@ function notification(signedPayload: string): Request {
   });
 }
 
-async function notify(type: string, t: SignedTransaction, signedDate = Date.now()): Promise<Response> {
+async function notify(type: string, t: SignedTransaction, signedDate = Date.now(),
+  extra: { subtype?: string; notificationUUID?: string } = {}): Promise<Response> {
   const signedTransactionInfo = await sign(t);
   return worker.fetch(
-    notification(await sign({ notificationType: type, signedDate, data: { bundleId: t.bundleId, environment: t.environment, signedTransactionInfo } })),
+    notification(await sign({ notificationType: type, signedDate, ...extra, data: { bundleId: t.bundleId, environment: t.environment, signedTransactionInfo } })),
     local,
   );
 }
@@ -128,6 +129,40 @@ describe("Pro subscriptions", () => {
     const sandbox = transaction({ environment: "Sandbox" });
     await notify("SUBSCRIBED", sandbox);
     expect(await reports.subscription(sandbox.originalTransactionId)).toBeNull();
+  });
+
+  it("keeps a deduplicated production timeline with charges, store IDs and the buying install", async () => {
+    const reports = new StaffReports(createExecutionContext(), env);
+    const install = crypto.randomUUID();
+    const at = Date.now() - 3 * DAY;
+    const trial = transaction({ appAccountToken: install.toUpperCase(), inAppOwnershipType: "PURCHASED", productId: "hk.cautela.lively.pro.yearly_trial",
+      price: 0, currency: "USD", offerType: 1, originalPurchaseDate: at, purchaseDate: at, expiresDate: at + 7 * DAY });
+    trial.transactionId = trial.originalTransactionId;
+    const renewal = { ...trial, transactionId: String(Number(trial.originalTransactionId) + 1), price: 39_990, offerType: undefined,
+      purchaseDate: at + 7 * DAY, expiresDate: at + 372 * DAY };
+    const uuid = crypto.randomUUID();
+    await notify("SUBSCRIBED", trial, at, { subtype: "INITIAL_BUY", notificationUUID: crypto.randomUUID() });
+    await notify("DID_CHANGE_RENEWAL_STATUS", trial, at + DAY, { subtype: "AUTO_RENEW_DISABLED", notificationUUID: crypto.randomUUID() });
+    expect(await reports.subscription(trial.originalTransactionId)).toMatchObject({ status: "canceled" });
+    await notify("DID_RENEW", renewal, at + 2 * DAY, { notificationUUID: uuid });
+    await notify("DID_RENEW", renewal, at + 2 * DAY, { notificationUUID: uuid });
+    await notify("PRICE_INCREASE", renewal, at + 2 * DAY + 1, { subtype: "PENDING" });
+    await notify("REFUND", { ...renewal, environment: "Sandbox" }, at + 2 * DAY + 2);
+
+    const [found] = await reports.findSubscriptions(renewal.transactionId);
+    expect(found).toMatchObject({ reference: trial.originalTransactionId, account_token: install, status: "active", started_ms: at,
+      product: "hk.cautela.lively.pro.yearly_trial", charges: { USD: 39_990 } });
+    expect(await reports.findSubscriptions(install)).toHaveLength(1);
+    const timeline = (await reports.timeline(found.key))!;
+    expect(timeline.events.map(e => [e.event, e.detail, e.amount_milli, e.trial])).toEqual([
+      ["Price increase", "Pending", null, 0],
+      ["Renewed", null, 39_990, 0],
+      ["Renewal setting changed", "Auto renew disabled", null, 0],
+      ["Subscribed", "Initial buy", 0, 1],
+    ]);
+    expect(timeline.events[1].transaction_ref).toBe(renewal.transactionId);
+    await notify("REFUND", renewal, at + 3 * DAY);
+    expect((await reports.timeline(found.key))!.subscription.status).toBe("refunded");
   });
 
   it("is free without a subscription", async () => {

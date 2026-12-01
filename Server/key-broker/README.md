@@ -690,14 +690,22 @@ either order. The report updates as later purchases or notifications arrive.
 
 The staff web UI runs as a separate Worker on `admin-lively.cautela.hk`. Its
 data bindings are the named `StaffReports` and `StaffBids` services on the
-broker. The reporting service exposes four fixed read operations. Staff can neither run SQL nor
+broker. The reporting service exposes fixed read operations. Staff can neither run SQL nor
 change customer accounts or entitlements through it.
 
-**Support** can look up one user by exact email or user ID, view the 20 most
-recent production subscription records, and look up one purchase by an App
-Store original transaction ID or the latest recorded Google Play order ID.
-Store purchases can be anonymous. A complimentary Pro grant belongs to an
-account. A store record does not establish ownership by a particular account.
+**Support** can look up one user by exact email or user ID, and browse every
+production subscription under **Subscriptions**: a paged list, newest update
+first, filtered by store and status (active, free trial, auto-renew off, grace
+period, billing issue, paused, pending, expired, refunded). Each subscription
+opens at `/subscriptions/<key>` with its store reference, app account token,
+start and period end, recorded charges, its full event timeline and other
+subscriptions with the same token. Search by an App Store original or later
+transaction ID, a Google Play order ID (with or without its `..N` renewal
+suffix) or an app account token. Store purchases can be anonymous: the token
+is the `appAccountToken` (obfuscated account ID on Play) the app attaches,
+which is the paywall experiment reference or, on iOS, the Apple Ads
+attribution ID. It is not a Lively account. A complimentary Pro grant belongs
+to an account.
 
 **Analysts** see aggregate account creation, complimentary grants, production
 store records, and Apple Ads install cohorts with subsequent first payments.
@@ -717,15 +725,29 @@ requires reloading the current bid before retrying.
 ### Data coverage
 
 Migration 0007 imports existing verified first App Store payment dates.
-New signed production App Store notifications update the latest event by
-Apple's notification signing time. A fresh Google Play API check records the
-last known state of a recognized production product. A subscription may never
-reach the broker, and a Play record can become stale between checks. Failed
-reporting writes emit a generic operational error and do not change entitlement
-decisions. Store lookups use hashes. The records contain no customer email,
-user ID, purchase token, signed receipt, or payment details. The hourly cleanup
-removes an observation once both the last update and any recorded period end
-are more than 90 days old.
+`subscription_observations` holds the latest state of each production
+subscription and `subscription_events` its timeline (migration 0013, which
+starts each existing record's timeline with its last known state).
+
+- Every signed production App Store notification adds one event, deduplicated
+  by `notificationUUID`, with its subtype and transaction ID. `SUBSCRIBED`,
+  `DID_RENEW` and upgrades record the signed price as a charge.
+- Every Google Play real-time notification adds one event, deduplicated by the
+  Pub/Sub message ID. Purchases, renewals, recoveries and restarts record the
+  order's actual charge from the orders API, once per order; a voided purchase
+  is a refund and stays refunded when Google later reports it expired. A
+  fresh Play check on a key request adds an event only when the state changes.
+- The latest state only moves forward in time. A paid-through status past its
+  period end shows as expired.
+
+Sandbox, TestFlight and Play test purchases are excluded. A subscription may
+never reach the broker, and there's no backfill from Apple or Google, so
+history starts at migration 0013. Recorded charges are gross, in the original
+currency, and only cover charges the broker verified; use the store consoles
+for revenue. Failed reporting writes emit a generic operational error and do
+not change entitlement decisions. Records hold store transaction and order IDs
+and app account tokens, never purchase tokens, signed receipts, customer email,
+user IDs or payment details. Subscription history is kept indefinitely.
 
 ### Deployment and access
 

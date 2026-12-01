@@ -146,9 +146,7 @@ export default {
     await env.DB.prepare("DELETE FROM listening_grants WHERE day < ?").bind(Math.floor(now / DAY_MS) - 1).run();
     await deleteExpiredAuth(env, now);
     await env.DB.prepare("DELETE FROM app_usage_days WHERE day < ?").bind(Math.floor(now / DAY_MS) - 29).run();
-    await env.DB.prepare(`DELETE FROM subscription_observations
-      WHERE observed_ms < ?1 AND (period_end_ms IS NULL OR period_end_ms < ?1)`)
-      .bind(now - 90 * 86_400_000).run();
+    // Subscription history (subscription_observations, subscription_events) is kept for staff support.
     await resolveAppleAdsKeywords(env);
   },
 } satisfies ExportedHandler<Env>;

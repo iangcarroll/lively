@@ -1,8 +1,8 @@
 import { experimentsPage } from "./experiment-views";
 import type { StaffExperiments } from "./experiments";
 import { authorizeStaff, type StaffPolicy } from "./access";
-import type { StaffReports } from "./reports";
-import { accountPage, overviewPage, subscriptionsPage, type Section } from "./views";
+import type { StaffReports, SubscriptionFilter } from "./reports";
+import { accountPage, overviewPage, statusLabels, subscriptionDetailPage, subscriptionSearchPage, subscriptionsPage, type Section } from "./views";
 import type { StaffBids } from "./bids";
 import { bidEditPage, bidListPage, bidUnavailable } from "./bid-views";
 import { styles } from "./styles";
@@ -12,7 +12,7 @@ export interface ConsoleEnv extends StaffPolicy {
   EXPERIMENTS?: Pick<StaffExperiments, "list" | "create" | "change" | "allowance" | "setAllowance">;
   BIDS: Pick<StaffBids, "list" | "get" | "update">;
   STAFF_READ_LIMIT: RateLimit;
-  REPORTS: Pick<StaffReports, "overview" | "account" | "recentSubscriptions" | "subscription">;
+  REPORTS: Pick<StaffReports, "overview" | "account" | "subscriptions" | "findSubscriptions" | "timeline">;
 }
 
 const securityHeaders = {
@@ -47,6 +47,20 @@ async function readForm(request: Request) {
   return new URLSearchParams(text + decoder.decode());
 }
 
+// The subscription list takes only its own filter values in the URL, never a customer reference.
+function subscriptionFilter(search: string): SubscriptionFilter | null {
+  const params = new URLSearchParams(search);
+  const filter: SubscriptionFilter = { store: null, status: null, page: 1 };
+  for (const [name, value] of params) {
+    if (params.getAll(name).length > 1) return null;
+    if (name === "store" && (value === "apple" || value === "play")) filter.store = value;
+    else if (name === "status" && Object.hasOwn(statusLabels, value)) filter.status = value as SubscriptionFilter["status"];
+    else if (name === "page" && /^[1-9]\d{0,3}$/.test(value)) filter.page = Number(value);
+    else if (value !== "" || !["store", "status", "page"].includes(name)) return null;
+  }
+  return filter;
+}
+
 export default {
   async fetch(request: Request, env: ConsoleEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -67,11 +81,13 @@ export default {
       operator = staff.operator;
       const access = staff.access;
       const edit = /^\/bids\/([1-9]\d*)\/([1-9]\d*)\/(default|[1-9]\d*)$/.exec(url.pathname);
+      const detail = /^\/subscriptions\/([0-9a-f]{32})$/.exec(url.pathname)?.[1];
       const home: Section = access.analyst ? "overview" : access.support ? "users" : access.adsManager ? "bids" : "paywalls";
       const paths: Record<string, Section> = { "/": home, "/overview": "overview", "/users": "users",
         "/subscriptions": "subscriptions", "/bids": "bids", "/paywalls": "paywalls" };
-      const section = edit ? "bids" : Object.hasOwn(paths, url.pathname) ? paths[url.pathname] : undefined;
-      if (url.search && !(url.pathname === "/bids" && /^\?campaign=[1-9]\d*$/.test(url.search))) return response("Use the search form.", 400);
+      const section = edit ? "bids" : detail ? "subscriptions" : Object.hasOwn(paths, url.pathname) ? paths[url.pathname] : undefined;
+      const filter = url.pathname === "/subscriptions" ? subscriptionFilter(url.search) : null;
+      if (url.search && !(url.pathname === "/bids" && /^\?campaign=[1-9]\d*$/.test(url.search)) && !filter) return response("Use the search form.", 400);
       if (url.pathname === "/console.css" && request.method === "GET") return response(styles, 200, "text/css");
       if (!section) return response("Not found", 404);
       action = section;
@@ -134,8 +150,13 @@ export default {
       if (request.method === "GET") {
         if (section === "overview") html = overviewPage(access, await env.REPORTS.overview());
         else if (section === "users") html = accountPage(access);
-        else html = subscriptionsPage(access, await env.REPORTS.recentSubscriptions());
-      } else if (request.method === "POST" && section !== "overview") {
+        else if (detail) {
+          action = "subscription_detail";
+          const timeline = await env.REPORTS.timeline(detail);
+          if (!timeline) { audit("missing"); return response("Subscription not found.", 404); }
+          html = subscriptionDetailPage(access, timeline);
+        } else html = subscriptionsPage(access, await env.REPORTS.subscriptions(filter!));
+      } else if (request.method === "POST" && section !== "overview" && !detail) {
         action += "_lookup";
         const query = (await readForm(request))?.get("q")?.trim();
         if (!query || query.length > 254) { audit("invalid"); return response("Submit a valid lookup from the console.", 400); }
@@ -144,9 +165,10 @@ export default {
           outcome = account ? "found" : "no_match";
           html = accountPage(access, account);
         } else {
-          const subscription = await env.REPORTS.subscription(query);
-          outcome = subscription ? "found" : "no_match";
-          html = subscriptionsPage(access, [], subscription);
+          const matches = await env.REPORTS.findSubscriptions(query);
+          outcome = matches.length ? "found" : "no_match";
+          const timeline = matches.length === 1 ? await env.REPORTS.timeline(matches[0].key) : null;
+          html = timeline ? subscriptionDetailPage(access, timeline) : subscriptionSearchPage(access, query, matches);
         }
       } else return response("Method not allowed", 405);
       audit(outcome);

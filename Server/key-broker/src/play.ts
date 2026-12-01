@@ -33,7 +33,7 @@
 import { waitUntil } from "cloudflare:workers";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { recordLifecycle, recordOrder } from "./paywall";
-import { observePlay } from "./staff/observations";
+import { observePlay, playNotifications } from "./staff/observations";
 import { error, hash, INSTALL_ID, type Env } from "./broker";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -64,7 +64,7 @@ export interface SubscriptionPurchaseV2 {
   startTime?: string;
   externalAccountIdentifiers?: { obfuscatedExternalAccountId?: string };
   latestOrderId?: string;
-  lineItems?: { productId?: string; expiryTime?: string; latestSuccessfulOrderId?: string }[];
+  lineItems?: { productId?: string; expiryTime?: string; latestSuccessfulOrderId?: string; offerPhase?: { freeTrial?: object } }[];
 }
 
 interface ServiceAccount {
@@ -240,22 +240,54 @@ export async function recordPlayOrders(env: Env, purchase: SubscriptionPurchaseV
     if (!item.productId || !list(env.PLAY_PRODUCT_IDS).includes(item.productId) || !orderId) continue;
     if (await env.DB.prepare("SELECT 1 FROM paywall_orders WHERE order_hash=?")
       .bind(await hash("play:order:" + orderId)).first()) continue;
-    const bearer = await getAccessToken(env, now);
-    if (!bearer) throw Error("Missing Play reporting credentials");
-    const response = await fetch(`${API}/${encodeURIComponent(env.PLAY_PACKAGE_NAME)}/orders/${encodeURIComponent(orderId)}`, {
-      headers: { Authorization: "Bearer " + bearer }, signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) throw Error("Play order lookup failed");
-    const order = await response.json<PlayOrder>();
-    if (order.orderId !== orderId || order.purchaseToken !== token ||
-        !["PROCESSED", "PARTIALLY_REFUNDED", "REFUNDED", "PENDING_REFUND"].includes(order.state)) continue;
-    const line = order.lineItems.find(line => line.productId === item.productId);
-    if (!line?.total || !line.subscriptionDetails) continue;
-    const amount = Math.round(Number(line.total.units ?? 0) * 1000 + (line.total.nanos ?? 0) / 1e6);
-    const trial = line.subscriptionDetails.offerPhase === "FREE_TRIAL" || !!line.subscriptionDetails.offerPhaseDetails?.freeTrialDetails;
-    await recordOrder(env, reference, "play", orderId, item.productId, start, Math.max(start, Date.parse(order.createTime)),
-      amount === 0 && trial, amount, line.total.currencyCode);
+    const charge = await fetchCharge(env, orderId, token, item.productId, now);
+    if (!charge) continue;
+    await recordOrder(env, reference, "play", orderId, item.productId, start, Math.max(start, charge.created),
+      charge.trial, charge.amount, charge.currency);
   }
+}
+
+/** The actual payment of a successful order for `product`, or undefined if Google has no matching charge. */
+async function fetchCharge(env: Env, orderId: string, token: string, product: string, now: number) {
+  const bearer = await getAccessToken(env, now);
+  if (!bearer) throw Error("Missing Play reporting credentials");
+  const response = await fetch(`${API}/${encodeURIComponent(env.PLAY_PACKAGE_NAME)}/orders/${encodeURIComponent(orderId)}`, {
+    headers: { Authorization: "Bearer " + bearer }, signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw Error("Play order lookup failed");
+  const order = await response.json<PlayOrder>();
+  if (order.orderId !== orderId || order.purchaseToken !== token ||
+      !["PROCESSED", "PARTIALLY_REFUNDED", "REFUNDED", "PENDING_REFUND"].includes(order.state)) return undefined;
+  const line = order.lineItems.find(line => line.productId === product);
+  if (!line?.total || !line.subscriptionDetails) return undefined;
+  const amount = Math.round(Number(line.total.units ?? 0) * 1000 + (line.total.nanos ?? 0) / 1e6);
+  const trial = line.subscriptionDetails.offerPhase === "FREE_TRIAL" || !!line.subscriptionDetails.offerPhaseDetails?.freeTrialDetails;
+  return { amount, currency: line.total.currencyCode, trial: amount === 0 && trial, created: Date.parse(order.createTime) };
+}
+
+/** Staff timeline entry for a real-time notification, with the order's charge when the notification is a payment. */
+async function observePush(env: Env, purchase: SubscriptionPurchaseV2, token: string, now: number,
+  message: { messageId?: string; eventTimeMillis?: string; subscriptionNotification?: { notificationType?: number };
+    voidedPurchaseNotification?: { orderId?: string; refundType?: number } }) {
+  const type = message.subscriptionNotification?.notificationType;
+  const voided = message.voidedPurchaseNotification;
+  const tokenHash = await hash(`play:${token}`);
+  const occurred = Number(message.eventTimeMillis);
+  const observed = Number.isSafeInteger(occurred) && occurred > 0 && occurred <= now ? occurred : now;
+  const label = voided ? "Refunded" : playNotifications[type ?? 0] ?? (type ? `Notification ${type}` : "Notification");
+  let charge: Awaited<ReturnType<typeof fetchCharge>>;
+  const products = list(env.PLAY_PRODUCT_IDS);
+  const item = purchase.lineItems?.find(item => item.productId && products.includes(item.productId) && item.latestSuccessfulOrderId);
+  if (!voided && [1, 2, 4].includes(type ?? 0) && item && !purchase.testPurchase) {
+    charge = await fetchCharge(env, item.latestSuccessfulOrderId!, token, item.productId!, now)
+      .catch(() => { console.error("Play order reporting failed"); return undefined; });
+  }
+  await observePlay(env, purchase, tokenHash, now, {
+    dedupe: "play:push:" + (message.messageId ?? `${tokenHash}:${voided ? "voided" : type}:${observed}`),
+    label, observed, refunded: !!voided,
+    detail: voided ? (voided.refundType === 2 ? "Partial refund or chargeback" : "Refund or chargeback") + (voided.orderId ? " · " + voided.orderId : "") : undefined,
+    amount: charge?.amount, currency: charge?.currency, trial: charge?.trial,
+  });
 }
 
 const pushKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -271,8 +303,9 @@ export async function playNotification(request: Request, env: Env, now: number):
   } catch { return error(401, "invalid_push", "Invalid push identity."); }
   let message;
   try {
-    const envelope = await request.json<{ message: { data: string } }>();
+    const envelope = await request.json<{ message: { data: string; messageId?: string } }>();
     message = JSON.parse(atob(envelope.message.data));
+    if (typeof envelope.message.messageId === "string") message.messageId = envelope.message.messageId;
   } catch { return error(400, "invalid_message", "Invalid notification."); }
   const update = message?.subscriptionNotification;
   const voided = message?.voidedPurchaseNotification;
@@ -289,6 +322,7 @@ export async function playNotification(request: Request, env: Env, now: number):
           [5,6].includes(update?.notificationType) ? "billing" : update?.notificationType === 13 ? "expired" : null;
         if (kind) await recordLifecycle(env, reference, "play", kind, Number(message.eventTimeMillis));
       }
+      if (product) await observePush(env, purchase, token, now, message).catch(() => console.error("Play reporting write failed"));
     }
   }
   return new Response(null, { status: 204 });

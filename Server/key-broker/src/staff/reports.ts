@@ -3,15 +3,60 @@ import type { AllowanceResult } from "../allowances";
 import { paywallReport, type PaywallRow } from "./paywalls";
 import { DAY_MS, type Platform } from "../app-usage";
 import type { Env } from "../broker";
-import { referenceHash, type Store } from "./observations";
+import { attributionHash } from "../apple-ads";
+import { INSTALL_ID } from "../broker";
+import { referenceHash, type Status, type Store } from "./observations";
 
-export interface Observation {
+/** The latest state of one subscription. */
+export interface Subscription {
+  key: string;
   store: Store;
   product: string | null;
   event: string;
+  /** `unknown` for records imported before statuses were kept. A paid-through status past its period end reads `expired`. */
+  status: Status | "unknown";
   observed_ms: number;
   period_end_ms: number | null;
+  started_ms: number | null;
+  /** App Store original transaction ID, or the Google Play order ID without its renewal suffix. */
+  reference: string | null;
+  /**
+   * The app account token (obfuscated account ID on Play) the app attached:
+   * a paywall experiment reference or the Apple Ads attribution ID. Not a Lively account.
+   */
+  account_token: string | null;
+  /** Verified charges on the timeline, per currency, in thousandths of a unit. */
+  charges: Record<string, number>;
 }
+
+export interface SubscriptionEvent {
+  event: string;
+  detail: string | null;
+  product: string | null;
+  transaction_ref: string | null;
+  amount_milli: number | null;
+  currency: string | null;
+  trial: number;
+  period_end_ms: number | null;
+  occurred_ms: number;
+}
+
+export interface SubscriptionFilter { store: Store | null; status: Status | "unknown" | null; page: number }
+export interface SubscriptionList {
+  filter: SubscriptionFilter;
+  rows: Subscription[];
+  total: number;
+  pageSize: number;
+  /** Subscriptions per status for the selected store, ignoring the status filter. */
+  counts: Partial<Record<Status | "unknown", number>>;
+}
+export interface Timeline { subscription: Subscription; events: SubscriptionEvent[]; related: Subscription[] }
+
+export const PAGE_SIZE = 50;
+const statusSQL = `CASE WHEN status IN ('active','trial','canceled','grace') AND period_end_ms < ?1 THEN 'expired'
+  ELSE coalesce(status, 'unknown') END`;
+const subscriptionFields = `subscription_key AS key, store, product, event, ${statusSQL} AS status, observed_ms,
+  period_end_ms, started_ms, reference, account_token`;
 
 export interface Account {
   id: string;
@@ -45,7 +90,6 @@ export interface Overview {
   now: number;
 }
 
-const fields = "store, product, event, observed_ms, period_end_ms";
 
 // Only this named service binding can read these projections. The staff web
 // Worker has neither a SQL binding nor any of the broker's provider secrets.
@@ -112,17 +156,91 @@ export class StaffReports extends WorkerEntrypoint<Env> {
       FROM users WHERE id = ?1 OR email = ?1 LIMIT 1`).bind(key).first<Account>();
   }
 
-  async recentSubscriptions(): Promise<Observation[]> {
-    return (await this.env.DB.prepare(`SELECT ${fields} FROM subscription_observations
-      ORDER BY observed_ms DESC, subscription_key LIMIT 20`).all<Observation>()).results;
+  /** One page of subscriptions, most recently updated first. */
+  async subscriptions(filter: SubscriptionFilter): Promise<SubscriptionList> {
+    const db = this.env.DB;
+    const now = Date.now();
+    const page = Math.max(1, Math.min(10_000, Math.floor(filter.page) || 1));
+    const where = "(?2 IS NULL OR store = ?2)";
+    const [rows, counts] = await db.batch<Record<string, unknown>>([
+      db.prepare(`SELECT ${subscriptionFields} FROM subscription_observations WHERE ${where}
+        AND (?3 IS NULL OR ${statusSQL} = ?3) ORDER BY observed_ms DESC, subscription_key LIMIT ?4 OFFSET ?5`)
+        .bind(now, filter.store, filter.status, PAGE_SIZE, (page - 1) * PAGE_SIZE),
+      db.prepare(`SELECT ${statusSQL} AS status, count(*) AS count FROM subscription_observations
+        WHERE ${where} GROUP BY 1`).bind(now, filter.store),
+    ]);
+    const byStatus = Object.fromEntries(counts.results.map(r => [r.status, Number(r.count)]));
+    return {
+      filter: { ...filter, page },
+      rows: await this.withCharges(rows.results as unknown as Subscription[]),
+      total: filter.status ? byStatus[filter.status] ?? 0 : (Object.values(byStatus) as number[]).reduce((n, c) => n + c, 0),
+      pageSize: PAGE_SIZE,
+      counts: byStatus,
+    };
   }
 
-  async subscription(reference: string): Promise<Observation | null> {
-    const value = reference.trim().toUpperCase();
-    const store = /^\d{1,32}$/.test(value) ? "apple" : /^GPA\.[0-9-]+(?:\.\.\d+)?$/.test(value) ? "play" : null;
-    if (!store || value.length > 64) return null;
-    return this.env.DB.prepare(`SELECT ${fields} FROM subscription_observations WHERE lookup_hash = ?
-      ORDER BY observed_ms DESC LIMIT 1`).bind(await referenceHash(store, value)).first<Observation>();
+  /**
+   * Subscriptions matching a pasted App Store transaction ID (original or any
+   * later one), Google Play order ID (with or without its renewal suffix), or
+   * app account token. A token also finds purchases made through a paywall
+   * experiment by the same attribution ID. Older records are found by their reference hash.
+   */
+  async findSubscriptions(query: string): Promise<Subscription[]> {
+    const value = query.trim();
+    let match: string, args: unknown[];
+    if (INSTALL_ID.test(value)) {
+      match = `account_token = ?2 OR account_token IN (SELECT reference FROM paywall_cohort WHERE install_hash = ?3)`;
+      args = [value.toLowerCase(), await attributionHash(value)];
+    } else if (/^\d{1,32}$/.test(value)) {
+      match = `reference = ?2 OR lookup_hash = ?3 OR subscription_key IN
+        (SELECT subscription_key FROM subscription_events WHERE transaction_ref = ?2)`;
+      args = [value, await referenceHash("apple", value)];
+    } else if (/^GPA\.[0-9-]+(?:\.\.\d+)?$/i.test(value) && value.length <= 64) {
+      const order = value.toUpperCase();
+      match = `reference = ?2 OR lookup_hash = ?3 OR subscription_key IN
+        (SELECT subscription_key FROM subscription_events WHERE transaction_ref = ?4)`;
+      args = [order.replace(/\.\.\d+$/, ""), await referenceHash("play", order), order];
+    } else return [];
+    const rows = await this.env.DB.prepare(`SELECT ${subscriptionFields} FROM subscription_observations
+      WHERE ${match} ORDER BY observed_ms DESC LIMIT 50`).bind(Date.now(), ...args).all<Subscription>();
+    return this.withCharges(rows.results);
+  }
+
+  /** For the staff console deployed before subscription history; remove once it is redeployed. */
+  async recentSubscriptions(): Promise<Subscription[]> {
+    return (await this.subscriptions({ store: null, status: null, page: 1 })).rows.slice(0, 20);
+  }
+
+  /** The first subscription matching a store reference. */
+  async subscription(reference: string): Promise<Subscription | null> {
+    return (await this.findSubscriptions(reference))[0] ?? null;
+  }
+
+  /** A subscription with its events, newest first, and others with the same app account token. */
+  async timeline(key: string): Promise<Timeline | null> {
+    if (!/^[0-9a-f]{32}$/.test(key)) return null;
+    const db = this.env.DB;
+    const now = Date.now();
+    const subscription = await db.prepare(`SELECT ${subscriptionFields} FROM subscription_observations
+      WHERE subscription_key = ?2`).bind(now, key).first<Subscription>();
+    if (!subscription) return null;
+    const [events, related] = await db.batch<Record<string, unknown>>([
+      db.prepare(`SELECT event, detail, product, transaction_ref, amount_milli, currency, trial, period_end_ms, occurred_ms
+        FROM subscription_events WHERE subscription_key = ? ORDER BY occurred_ms DESC, id DESC LIMIT 500`).bind(key),
+      db.prepare(`SELECT ${subscriptionFields} FROM subscription_observations WHERE account_token = ?2 AND subscription_key != ?3
+        ORDER BY observed_ms DESC LIMIT 20`).bind(now, subscription.account_token, key),
+    ]);
+    const [withCharges, ...others] = await this.withCharges([subscription, ...related.results as unknown as Subscription[]]);
+    return { subscription: withCharges, events: events.results as unknown as SubscriptionEvent[], related: others };
+  }
+
+  private async withCharges(rows: Subscription[]): Promise<Subscription[]> {
+    if (!rows.length) return rows;
+    const charges = await this.env.DB.prepare(`SELECT subscription_key AS key, currency, sum(amount_milli) AS total
+      FROM subscription_events WHERE subscription_key IN (SELECT value FROM json_each(?)) AND amount_milli > 0
+      GROUP BY 1, 2`).bind(JSON.stringify(rows.map(r => r.key))).all<{ key: string; currency: string; total: number }>();
+    return rows.map(row => ({ ...row, charges: Object.fromEntries(charges.results
+      .filter(c => c.key === row.key).map(c => [c.currency, Number(c.total)])) }));
   }
 }
 

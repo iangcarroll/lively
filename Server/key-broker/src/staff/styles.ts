@@ -30,4 +30,15 @@ input{min-width:0;flex:1;background:var(--bg);border:1px solid var(--rule);color
 .experiment label,.experiment-action label{display:grid;align-content:end;gap:5px;font-size:14px}.experiment input,.experiment select,.experiment-action select{min-width:0;max-width:100%;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:8px}
 .experiment input[type=number]{width:5rem}.experiment-action{display:flex;gap:12px;align-items:end;margin-top:16px}.experiment-action button{padding:8px 14px}.plan-names{display:block;font-weight:400}
 .panel details{padding:.65rem 0;border-top:1px solid var(--rule)}.panel summary{cursor:pointer}
+.filters{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}.segmented{display:inline-flex;border:1px solid var(--rule);border-radius:9px;overflow:hidden}
+.segmented a{padding:6px 12px;font-size:14px;font-weight:600;color:var(--muted);text-decoration:none}.segmented a+a{border-left:1px solid var(--rule)}.segmented a[aria-current]{background:var(--accent);color:var(--card)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips a{padding:5px 11px;border:1px solid var(--rule);border-radius:99px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none}
+.chips a b{color:var(--ink);font-variant-numeric:tabular-nums;margin-left:3px}.chips a[aria-current]{border-color:var(--accent);color:var(--accent);background:var(--bg)}
+.subs td small,.timeline td small{display:block;color:var(--muted);font-size:12px}.subs a{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.status{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:650;white-space:nowrap;background:var(--st-bg,#ececf1);color:var(--st-ink,#4b4b57)}
+.status.active{--st-bg:#dcf3e2;--st-ink:#1d6b35}.status.trial{--st-bg:#e1e7fb;--st-ink:#2c46a8}.status.canceled,.status.paused,.status.pending{--st-bg:#fbefd5;--st-ink:#86580a}
+.status.grace,.status.billing{--st-bg:#fde3d3;--st-ink:#a23f0b}.status.refunded{--st-bg:#f9dddd;--st-ink:#9b1f1f}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:14px;color:var(--muted)}.pager a{color:var(--accent);font-weight:600}.top-back{margin:12px 0 18px}
+@media(prefers-color-scheme:dark){.status{--st-bg:#2c2c34;--st-ink:#c9c9d6}.status.active{--st-bg:#173d24;--st-ink:#8ee0a6}.status.trial{--st-bg:#1f2b58;--st-ink:#a9bbff}
+.status.canceled,.status.paused,.status.pending{--st-bg:#46360f;--st-ink:#f4cf7c}.status.grace,.status.billing{--st-bg:#4d2612;--st-ink:#ffb48a}.status.refunded{--st-bg:#4d1818;--st-ink:#ff9d9d}}
 `;

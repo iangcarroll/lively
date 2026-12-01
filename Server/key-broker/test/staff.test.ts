@@ -83,8 +83,8 @@ describe("staff access", () => {
 
   it("denies missing, mismatched and stale staff identities before invoking any report", async () => {
     const reportsCalled = vi.fn(() => { throw Error("Unexpected report access"); });
-    const guarded = { ...bindings, REPORTS: { account: reportsCalled, recentSubscriptions: reportsCalled,
-      subscription: reportsCalled, overview: reportsCalled } };
+    const guarded = { ...bindings, REPORTS: { account: reportsCalled, subscriptions: reportsCalled,
+      findSubscriptions: reportsCalled, timeline: reportsCalled, overview: reportsCalled } };
     const now = Math.floor(Date.now() / 1000);
     for (const path of ["/", "/users", "/subscriptions", "/console.css"]) {
       const req = staffRequest(path, support);
@@ -249,9 +249,11 @@ describe("staff access", () => {
   });
 });
 
+const cols = "INSERT INTO subscription_observations (subscription_key,lookup_hash,store,product,event,observed_ms,period_end_ms)";
+
 describe("staff reports through the console", () => {
   beforeEach(async () => {
-    await env.DB.batch(["users", "subscription_observations", "apple_ads_installs", "app_usage_days"].map(t => env.DB.prepare("DELETE FROM " + t)));
+    await env.DB.batch(["users", "subscription_observations", "subscription_events", "apple_ads_installs", "app_usage_days"].map(t => env.DB.prepare("DELETE FROM " + t)));
   });
 
   it("finds just the requested user and reports usable sessions without exposing stored credentials", async () => {
@@ -293,22 +295,44 @@ describe("staff reports through the console", () => {
     expect(await reports.subscription(reference)).toMatchObject({
       store: "apple", event: "First payment", product: null, period_end_ms: null, observed_ms: at * 1000,
     });
-    expect(await (await lookup("/subscriptions", reference)).text()).toContain("Unavailable");
+    const html = await (await lookup("/subscriptions", reference)).text();
+    expect(html).toContain("<dt>Original transaction ID</dt><dd>Not on file</dd>");
+    expect(html).toContain('<span class="status unknown">Unknown</span>');
   });
 
-  it("shows a bounded recent list and can look up an older record outside it", async () => {
+  it("pages and filters every subscription and finds one outside the first page", async () => {
     const reference = String(Math.floor(Math.random() * 1e12));
     const now = Date.now();
-    const rows = await Promise.all(Array.from({ length: 22 }, async (_, i) => {
+    const rows = await Promise.all(Array.from({ length: 53 }, async (_, i) => {
       const key = await referenceHash("apple", i === 0 ? reference : String(i));
-      return env.DB.prepare("INSERT INTO subscription_observations VALUES (?,?,'apple',?,?,?,NULL)")
-        .bind(key, key, i === 0 ? "older-plan" : "pro.monthly", "Subscribed", now + i);
+      return env.DB.prepare(`${cols} VALUES (?,?,?,?,'Subscribed',?,?)`)
+        .bind(key, key, i % 2 ? "play" : "apple", i === 0 ? "older-plan" : "hk.cautela.lively.pro.monthly", now + i, now + 86_400_000);
     }));
     await env.DB.batch(rows);
-    expect(await reports.recentSubscriptions()).toHaveLength(20);
+    await env.DB.prepare("UPDATE subscription_observations SET status = 'active'").run();
+    const first = await reports.subscriptions({ store: null, status: null, page: 1 });
+    expect(first).toMatchObject({ total: 53, counts: { active: 53 } });
+    expect(first.rows).toHaveLength(50);
     expect(await (await get("/subscriptions", support)).text()).not.toContain("older-plan");
+    const second = await (await get("/subscriptions?status=active&page=2", support)).text();
+    expect(second).toContain("older-plan");
+    expect(second).toContain("Page 2 of 2");
+    expect((await reports.subscriptions({ store: "play", status: null, page: 1 })).total).toBe(26);
+    expect(await (await get("/subscriptions?store=apple&status=&page=", support)).text()).toContain("1–27 of 27");
+    for (const bad of ["?store=amazon", "?page=0", "?q=" + reference, "?store=apple&store=play"]) {
+      expect((await get("/subscriptions" + bad, support)).status).toBe(400);
+    }
     expect(await (await lookup("/subscriptions", reference)).text()).toContain("older-plan");
     expect(await (await lookup("/subscriptions", "%")).text()).toContain("No matching subscription");
+    const key = await referenceHash("apple", reference);
+    await env.DB.prepare(`INSERT INTO subscription_events (subscription_key,dedupe,store,event,detail,transaction_ref,amount_milli,currency,occurred_ms)
+      VALUES (?,'t1','apple','Renewed',NULL,'2000000000000777',9990,'USD',?)`).bind(key, now).run();
+    const page = await get("/subscriptions/" + key, support);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toMatch(/Renewed[\s\S]*\$9\.99[\s\S]*2000000000000777/);
+    expect(await (await lookup("/subscriptions", "2000000000000777")).text()).toContain("<h2>Timeline</h2>");
+    expect((await get("/subscriptions/" + "0".repeat(32), support)).status).toBe(404);
+    expect((await get("/subscriptions/" + "0".repeat(32), analyst)).status).toBe(403);
   });
 
   it("aggregates UTC creation dates, complimentary grants and stores independently of sign-ins", async () => {
@@ -316,7 +340,7 @@ describe("staff reports through the console", () => {
     const timestamps = [today - 14 * day, today - 13 * day, today, today];
     await env.DB.batch(timestamps.map((at, i) => env.DB.prepare("INSERT INTO users (id,email,created_at,free_pro) VALUES (?,?,?,?)")
       .bind(crypto.randomUUID(), crypto.randomUUID() + "@example.com", at / 1000, i % 2)));
-    await env.DB.prepare("INSERT INTO subscription_observations VALUES (?1,NULL,'play',NULL,'Expired',?2,NULL)")
+    await env.DB.prepare("INSERT INTO subscription_observations (subscription_key,lookup_hash,store,product,event,observed_ms,period_end_ms) VALUES (?1,NULL,'play',NULL,'Expired',?2,NULL)")
       .bind(crypto.randomUUID(), today).run();
     const overview = await reports.overview();
     expect(overview).toMatchObject({ accounts: timestamps.length, grants: 2, stores: [{ store: "play", count: 1 }] });
@@ -426,13 +450,13 @@ describe("staff reports through the console", () => {
     expect((await get("/overview", support)).status).toBe(403);
   });
 
-  it("retains recent or unexpired observations during scheduled cleanup", async () => {
+  it("keeps subscription history through scheduled cleanup", async () => {
     const now = Date.now();
     const old = now - 91 * 86_400_000;
     await env.DB.batch([[old, null], [old, now + 1000], [now, null]].map(([at, end], i) =>
-      env.DB.prepare("INSERT INTO subscription_observations VALUES (?,NULL,'play',NULL,'Active',?,?)")
+      env.DB.prepare("INSERT INTO subscription_observations (subscription_key,lookup_hash,store,product,event,observed_ms,period_end_ms) VALUES (?,NULL,'play',NULL,'Active',?,?)")
         .bind(String(i), at, end)));
     await broker.scheduled({} as ScheduledController, env);
-    expect((await reports.recentSubscriptions()).map(r => r.period_end_ms)).toEqual([null, now + 1000]);
+    expect((await reports.subscriptions({ store: null, status: null, page: 1 })).total).toBe(3);
   });
 });

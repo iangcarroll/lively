@@ -1,6 +1,7 @@
 import { planTitles } from "../offerings";
 import { paidLeader, revenueLeader, type PaywallRow } from "./paywalls";
-import type { Account, Observation, Overview, Usage } from "./reports";
+import type { Store } from "./observations";
+import type { Account, Overview, Subscription, SubscriptionEvent, SubscriptionList, Timeline, Usage } from "./reports";
 
 export type Section = "overview" | "users" | "subscriptions" | "bids" | "paywalls";
 export interface Access { analyst: boolean; support: boolean; adsManager: boolean; paywallManager?: boolean }
@@ -13,7 +14,7 @@ const number = (value: number) => value.toLocaleString("en-US");
 const date = (ms: number, year = true) => new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC", month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}),
 }).format(ms);
-const storeName = (store: Observation["store"]) => store === "apple" ? "App Store" : "Google Play";
+const storeName = (store: Store) => store === "apple" ? "App Store" : "Google Play";
 const labels: Record<Section, string> = { overview: "Overview", users: "Users", subscriptions: "Subscriptions", bids: "Apple Ads", paywalls: "Paywalls" };
 
 export function page(section: Section, access: Access, content: string) {
@@ -169,24 +170,111 @@ export function accountPage(access: Access, account?: Account | null) {
 
 function productName(product: string | null) {
   if (!product) return "Lively Pro";
-  if (product.endsWith(".pro.monthly")) return "Pro monthly";
-  if (product.endsWith(".pro.yearly")) return "Pro yearly";
-  return product;
+  const plan = /\.pro\.(\w+)$/.exec(product)?.[1];
+  return plan ? planTitles[plan] ?? product : product;
 }
-function observations(records: Observation[]) {
-  return `<div class="scroll"><table><thead><tr><th>Store</th><th>Plan</th><th>Last store update</th><th>Period end</th><th>Record date <small>UTC</small></th></tr></thead>
-    <tbody>${records.map(r => `<tr><td>${storeName(r.store)}</td><td>${escape(productName(r.product))}</td><td>${escape(r.event)}</td>
-    <td>${r.period_end_ms == null ? "Unavailable" : date(r.period_end_ms)}</td><td>${date(r.observed_ms)}</td></tr>`).join("")}</tbody></table></div>`;
+const time = (ms: number) => new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC", month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+}).format(ms);
+const money = (currency: string, milli: number) => {
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(milli / 1000);
+  } catch {
+    return `${currency} ${(milli / 1000).toFixed(2)}`;
+  }
+};
+const charges = (sub: Subscription) => Object.entries(sub.charges).map(([ccy, amt]) => escape(money(ccy, amt))).join("<br>") || "—";
+
+export const statusLabels: Record<Subscription["status"], string> = {
+  active: "Active", trial: "Free trial", canceled: "Auto-renew off", grace: "Grace period", billing: "Billing issue",
+  paused: "Paused", pending: "Pending", expired: "Expired", refunded: "Refunded", unknown: "Unknown",
+};
+const badge = (status: Subscription["status"]) => `<span class="status ${status}">${statusLabels[status]}</span>`;
+const detailHref = (sub: Subscription) => `/subscriptions/${sub.key}`;
+
+function subscriptionTable(rows: Subscription[]) {
+  return `<div class="scroll"><table class="subs"><thead><tr><th>Subscription</th><th>Status</th><th>Plan</th>
+    <th>Started</th><th>Renews or ends</th><th class="num">Recorded charges</th><th>Last event <small>UTC</small></th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td><a href="${detailHref(r)}">${r.reference ? escape(r.reference) : "Reference not on file"}</a>
+      <small>${storeName(r.store)}${r.account_token ? " · token " + escape(r.account_token.slice(0, 8)) : ""}</small></td>
+      <td>${badge(r.status)}</td><td>${escape(productName(r.product))}</td>
+      <td>${r.started_ms ? date(r.started_ms) : "—"}</td><td>${r.period_end_ms ? date(r.period_end_ms) : "—"}</td>
+      <td class="num">${charges(r)}</td><td>${escape(r.event)}<small>${date(r.observed_ms)}</small></td></tr>`).join("")}</tbody></table></div>`;
 }
 
-export function subscriptionsPage(access: Access, recent: Observation[], match?: Observation | null) {
-  const search = lookup("subscriptions", "Store reference", "Original transaction ID or GPA order ID",
-    "Use the App Store original transaction ID or the latest recorded Google Play order ID.");
-  const heading = match === undefined ? "Recent store records" : match ? "Matching subscription" : "No matching subscription";
-  const body = match === null ? '<p class="sub">Check the reference. This console only includes production records received by Lively.</p>'
-    : match ? observations([match]) : recent.length ? observations(recent)
-    : '<p class="empty">No production store records received yet.</p>';
-  return page("subscriptions", access, `<p class="intro">Review the latest store information Lively has received for a purchase.</p>${search}
-    <section class="panel"><h2>${heading}</h2>${match === undefined ? '<p class="sub">Up to 20 recent production records from the App Store and Google Play, one per subscription.</p>' : ""}
-    ${body}${match !== undefined ? '<a class="back" href="/subscriptions">View recent store records</a>' : ""}</section>`);
+function lookupForm() {
+  return lookup("subscriptions", "Find a subscription", "Transaction ID, GPA order ID or app account token",
+    "Paste an App Store original or later transaction ID from the customer’s receipt, a Google Play order ID, or an app account token.");
+}
+
+function listHref(store: Store | null, status: Subscription["status"] | null, page = 1) {
+  const query = new URLSearchParams();
+  if (store) query.set("store", store);
+  if (status) query.set("status", status);
+  if (page > 1) query.set("page", String(page));
+  const text = query.toString();
+  return "/subscriptions" + (text ? "?" + text : "");
+}
+
+export function subscriptionsPage(access: Access, list: SubscriptionList) {
+  const { filter, counts } = list;
+  const all = Object.values(counts).reduce((n, c) => n + (c ?? 0), 0);
+  const stores = ([[null, "All stores"], ["apple", "App Store"], ["play", "Google Play"]] as const).map(([store, label]) =>
+    `<a href="${listHref(store, filter.status)}"${filter.store === store ? ' aria-current="true"' : ""}>${label}</a>`).join("");
+  const statuses = [`<a href="${listHref(filter.store, null)}"${filter.status === null ? ' aria-current="true"' : ""}>All <b>${number(all)}</b></a>`,
+    ...(Object.keys(statusLabels) as Subscription["status"][]).filter(s => counts[s] || filter.status === s).map(s =>
+      `<a href="${listHref(filter.store, s)}"${filter.status === s ? ' aria-current="true"' : ""}>${statusLabels[s]} <b>${number(counts[s] ?? 0)}</b></a>`)].join("");
+  const first = (filter.page - 1) * list.pageSize;
+  const pages = Math.max(1, Math.ceil(list.total / list.pageSize));
+  const pager = list.total > list.pageSize ? `<div class="pager" role="navigation" aria-label="Pages">
+    ${filter.page > 1 ? `<a href="${listHref(filter.store, filter.status, filter.page - 1)}">Newer</a>` : "<span></span>"}
+    <span>Page ${number(filter.page)} of ${number(pages)}</span>
+    ${filter.page < pages ? `<a href="${listHref(filter.store, filter.status, filter.page + 1)}">Older</a>` : "<span></span>"}</div>` : "";
+  const body = list.rows.length ? subscriptionTable(list.rows)
+    : `<p class="empty">${all ? "No subscriptions on this page." : "No production subscriptions received yet."}</p>`;
+  return page("subscriptions", access, `<p class="intro">Every production App Store and Google Play subscription Lively has heard about, with its event history.</p>
+    ${lookupForm()}
+    <section class="panel"><div class="filters"><div class="segmented" aria-label="Store">${stores}</div>
+    <div class="chips" aria-label="Status">${statuses}</div></div>
+    <p class="sub">${list.total ? `${number(first + 1)}–${number(first + list.rows.length)} of ${number(list.total)}, most recently updated first.` : ""}</p>
+    ${body}${pager}
+    <small>Status comes from the latest store notification or check. A paid-through status past its period end shows as expired. Recorded charges include verified payments received since history began; Google Play charges need the order lookup to succeed.</small></section>`);
+}
+
+export function subscriptionSearchPage(access: Access, query: string, matches: Subscription[]) {
+  const body = matches.length ? subscriptionTable(matches)
+    : '<p class="sub">Check the ID and try again. Only production purchases Lively has received are included.</p>';
+  return page("subscriptions", access, `<p class="intro">Every production App Store and Google Play subscription Lively has heard about, with its event history.</p>
+    ${lookupForm()}<section class="panel"><h2>${matches.length ? `${number(matches.length)} matching subscription${matches.length === 1 ? "" : "s"}` : "No matching subscription"}</h2>
+    <p class="sub">Results for ${escape(query)}</p>${body}<a class="back" href="/subscriptions">All subscriptions</a></section>`);
+}
+
+function timelineTable(events: SubscriptionEvent[]) {
+  if (!events.length) return '<p class="empty">No events recorded.</p>';
+  return `<div class="scroll"><table class="timeline"><thead><tr><th>When <small>UTC</small></th><th>Event</th><th>Plan</th>
+    <th class="num">Amount</th><th>Transaction or order</th><th>Period end</th></tr></thead><tbody>
+    ${events.map(e => `<tr><td>${time(e.occurred_ms)}</td><td><b>${escape(e.event)}</b>${e.detail ? `<small>${escape(e.detail)}</small>` : ""}</td>
+      <td>${escape(productName(e.product))}</td>
+      <td class="num">${e.amount_milli != null && e.currency ? escape(money(e.currency, e.amount_milli)) + (e.trial ? "<small>Free trial</small>" : "") : "—"}</td>
+      <td class="mono">${e.transaction_ref ? escape(e.transaction_ref) : "—"}</td>
+      <td>${e.period_end_ms ? date(e.period_end_ms) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+export function subscriptionDetailPage(access: Access, data: Timeline) {
+  const s = data.subscription;
+  const ended = s.period_end_ms != null && s.period_end_ms < Date.now();
+  const facts = `<dl>${row("Store", storeName(s.store))}
+    ${row(s.store === "apple" ? "Original transaction ID" : "Order ID", s.reference ?? "Not on file")}
+    ${row("App account token", s.account_token ?? "None")}
+    ${row("Started", s.started_ms ? date(s.started_ms) + " UTC" : "Unknown")}
+    ${row(ended ? "Ended" : "Renews or ends", s.period_end_ms ? date(s.period_end_ms) + " UTC" : "Unknown")}
+    ${row("Last update", time(s.observed_ms) + " UTC · " + s.event)}</dl>`;
+  const paid = Object.entries(s.charges);
+  return page("subscriptions", access, `<a class="back top-back" href="/subscriptions">All subscriptions</a>
+    <section class="panel detail"><div class="heading"><h2>${escape(productName(s.product))} · ${storeName(s.store)}</h2>${badge(s.status)}</div>
+    ${facts}<div class="entry"><dt>Recorded charges</dt><dd>${paid.length ? paid.map(([ccy, amt]) => escape(money(ccy, amt))).join(" · ") : "None recorded"}</dd></div>
+    <small>The app account token is the paywall experiment reference or Apple Ads attribution ID the app attached to the purchase. It is not a Lively account.</small></section>
+    <section class="panel"><h2>Timeline</h2><p class="sub">Newest first. Each store notification is one event; Google Play checks add an event only when the state changes.</p>
+    ${timelineTable(data.events)}</section>
+    ${data.related.length ? `<section class="panel"><h2>Other subscriptions with this app account token</h2>${subscriptionTable(data.related)}</section>` : ""}`);
 }

@@ -89,6 +89,7 @@ export async function verifySignedTransaction(jws: string, env: Env): Promise<Si
 
 interface NotificationPayload {
   notificationType?: string;
+  notificationUUID?: string;
   subtype?: string;
   signedDate?: number;
   data?: { bundleId?: string; environment?: string; signedTransactionInfo?: string };
@@ -132,7 +133,7 @@ export async function appStoreNotification(request: Request, env: Env): Promise<
         type === "EXPIRED" ? "expired" : type === "DID_CHANGE_RENEWAL_STATUS" && notification.subtype === "AUTO_RENEW_DISABLED" ? "canceled" : null;
       if (kind) await recordLifecycle(env, transaction.appAccountToken, "apple", kind, notification.signedDate);
     }
-    await observeApple(env, transaction, type, notification.signedDate)
+    await observeApple(env, transaction, type, notification.signedDate, notification.subtype, notification.notificationUUID)
       .catch(() => console.error("App Store reporting write failed"));
   }
   return json(200, { ok: true });

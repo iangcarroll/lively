@@ -144,9 +144,14 @@ describe("Google Play subscriptions", () => {
     vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6 * 60_000);
     expect(await planOf(await worker.fetch(keyRequest(t), local))).toBe("free");
     expect(await reports.subscription(order)).toMatchObject({ event: "Expired" });
+    expect(await planOf(await worker.fetch(keyRequest(t), local))).toBe("free");
     const rows = await env.DB.prepare("SELECT * FROM subscription_observations").all();
-    expect(JSON.stringify(rows.results)).not.toContain(t);
-    expect(JSON.stringify(rows.results)).not.toContain(order);
+    const events = await env.DB.prepare("SELECT * FROM subscription_events").all();
+    expect(JSON.stringify([rows.results, events.results])).not.toContain(t);
+    const found = (await reports.subscription(order))!;
+    expect(found.reference).toBe("GPA.3333-2222-1111-44444");
+    // Repeated checks only add an event when the state changes.
+    expect((await reports.timeline(found.key))!.events.map(e => e.event)).toEqual(["Expired", "Active"]);
     const testOrder = "GPA.3333-2222-1111-77777";
     await worker.fetch(keyRequest(token(purchase({ testPurchase: {}, latestOrderId: testOrder }))), local);
     expect(await reports.subscription(testOrder)).toBeNull();
@@ -166,19 +171,38 @@ describe("Google Play subscriptions", () => {
     put("GPA.trial",true);
     const path = "https://lively.cautela.hk/v1/play/notifications", email = "push@example.test";
     const key = await importPKCS8(JSON.parse(serviceAccount).private_key, "RS256");
-    async function push(sender: string) {
+    async function push(sender: string, notificationType = 2, messageId?: string) {
       const jwt = await new SignJWT({email:sender,email_verified:true}).setProtectedHeader({alg:"RS256",kid:"push-test"})
         .setIssuedAt().setExpirationTime("10m").setIssuer("https://accounts.google.com").setAudience(path).sign(key);
-      return worker.fetch(new Request(path,{method:"POST",headers:{Authorization:"Bearer "+jwt},body:JSON.stringify({message:{
-        data:btoa(JSON.stringify({packageName:env.PLAY_PACKAGE_NAME,subscriptionNotification:{purchaseToken}}))}})}),
+      return worker.fetch(new Request(path,{method:"POST",headers:{Authorization:"Bearer "+jwt},body:JSON.stringify({message:{messageId,
+        data:btoa(JSON.stringify({packageName:env.PLAY_PACKAGE_NAME,eventTimeMillis:String(Date.now()),subscriptionNotification:{purchaseToken,notificationType}}))}})}),
         {...local,PLAY_PUSH_EMAIL:email});
     }
     expect((await push("different@example.test")).status).toBe(401);
-    expect((await push(email)).status).toBe(204);
+    expect((await push(email, 4, "m1")).status).toBe(204);
     line.latestSuccessfulOrderId = "GPA.paid";
     put("GPA.paid",false);
-    expect((await push(email)).status).toBe(204);
-    expect((await push(email)).status).toBe(204);
+    expect((await push(email, 2, "m2")).status).toBe(204);
+    expect((await push(email, 2, "m2")).status).toBe(204);
+    const reports = new StaffReports(createExecutionContext(), env);
+    const [staffView] = await reports.findSubscriptions(reference);
+    expect(staffView).toMatchObject({ account_token: reference, reference: "GPA.paid", charges: { EUR: 39990 }, status: "active" });
+    expect((await reports.timeline(staffView.key))!.events.map(e => [e.event, e.transaction_ref, e.amount_milli, e.currency, e.trial]))
+      .toEqual([["Renewed", "GPA.paid", 39990, "EUR", 0], ["Purchased", "GPA.trial", 0, "EUR", 1]]);
+    // A second notification about the same order doesn't count its charge again.
+    expect((await push(email, 1, "m3")).status).toBe(204);
+    expect((await reports.subscription(reference))!.charges).toEqual({ EUR: 39990 });
+    // A voided purchase stays refunded when Google later reports it expired.
+    const voided = async (messageId: string, data: object) => {
+      const jwt = await new SignJWT({email,email_verified:true}).setProtectedHeader({alg:"RS256",kid:"push-test"})
+        .setIssuedAt().setExpirationTime("10m").setIssuer("https://accounts.google.com").setAudience(path).sign(key);
+      return worker.fetch(new Request(path,{method:"POST",headers:{Authorization:"Bearer "+jwt},body:JSON.stringify({message:{messageId,
+        data:btoa(JSON.stringify({packageName:env.PLAY_PACKAGE_NAME,eventTimeMillis:String(Date.now()),...data}))}})}),{...local,PLAY_PUSH_EMAIL:email});
+    };
+    expect((await voided("m4", {voidedPurchaseNotification:{purchaseToken,orderId:"GPA.paid",productType:1,refundType:1}})).status).toBe(204);
+    subscription.subscriptionState = "SUBSCRIPTION_STATE_EXPIRED";
+    expect((await voided("m5", {subscriptionNotification:{purchaseToken,notificationType:13}})).status).toBe(204);
+    expect((await reports.subscription(reference))!.status).toBe("refunded");
     expect(await env.DB.prepare("SELECT sum(amount_milli) AS gross,sum(trial) AS trials,count(*) AS orders FROM paywall_orders WHERE reference=?")
       .bind(reference).first()).toEqual({gross:39990,trials:1,orders:2});
     subscription.testPurchase = {};
