@@ -25,6 +25,8 @@ const privacy = page(
   "Privacy Policy",
   `<p><strong>Last updated December 4, 2026</strong></p>
   <p>We don’t record your conversations. We use information as needed to provide, maintain, and improve Lively.</p>
+  <p>Our service providers include <a href="https://soniox.com/policies/privacy-policy">Soniox</a>, <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html">DeepSeek</a>, <a href="https://legal.mistral.ai/terms/privacy-policy/">Mistral</a>, <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, and <a href="https://www.apple.com/legal/privacy/">Apple</a>.</p>
+  <p>You can delete your account in Settings → Account → Delete Account or on our <a href="/delete-account">account deletion page</a>.</p>
   <p>For privacy questions, contact Cautela Limited at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`,
 );
 
