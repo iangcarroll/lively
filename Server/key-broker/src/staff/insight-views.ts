@@ -51,6 +51,13 @@ export function insightPanels(data: Insights, now: number) {
       ["Store-verified trial", c.trial],
       ["Store-verified first payment", c.paid],
     ])}</div></div>
+    <h3>First listening attempt</h3>${table(
+      ["Outcome", "Installs", "Of installs that requested listening"],
+      [
+        ["Translated a speech line", number(c.firstAttemptReply), rate(c.firstAttemptReply, c.mic)],
+        ["Translated speech both ways", number(c.firstAttemptExchange), rate(c.firstAttemptExchange, c.mic)],
+      ],
+    )}
     <h3>Returned to the app</h3>${table(
       ["UTC day after first observation", "Returned", "Eligible installs", "Return rate"],
       [

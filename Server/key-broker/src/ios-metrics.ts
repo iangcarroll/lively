@@ -11,6 +11,8 @@ export const actions = {
   address: "Address lookup opened",
   typed: "Typed text submitted",
   mic: "Listening requested",
+  firstAttemptReply: "First listening attempts with a translated line",
+  firstAttemptExchange: "First listening attempts with a two-way exchange",
   listening: "Microphone started",
   turnOnline: "Online translated lines",
   turnOffline: "On-device translated lines",

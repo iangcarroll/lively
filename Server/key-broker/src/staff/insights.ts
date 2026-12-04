@@ -25,6 +25,8 @@ interface Cohort {
   mic: number;
   started: number;
   replied: number;
+  firstAttemptReply: number;
+  firstAttemptExchange: number;
   exchange: number;
   paywall: number;
   offers: number;
@@ -95,11 +97,13 @@ export async function insights(db: D1Database, now: number, filter: InsightFilte
   const reached = (name: string) => stage(`action='${name}'`);
   const cohortSQL = `, installs AS (SELECT install_hash, min(cohort) cohort, max(onboarded) existing,
     ${reached("open")} opened, ${reached("onboarding")} onboarding, ${reached("mic")} mic, ${reached("listening")} started,
+    ${reached("firstAttemptReply")} firstAttemptReply, ${reached("firstAttemptExchange")} firstAttemptExchange,
     ${reached("firstReply")} replied, ${reached("exchange")} exchange,
     ${stage("action IN ('paywallSettings','paywallLimit')")} paywall, ${reached("offers")} offers, ${reached("checkout")} checkout,
     ${stage("action='open' AND day=cohort+1")} d1, ${stage("action='open' AND day=cohort+7")} d7
     FROM activity WHERE cohort BETWEEN ?1 AND ?2 GROUP BY install_hash)
     SELECT count(*) installs, total(existing) existing,total(onboarding) onboarding,total(mic) mic,total(started) started,
+    total(firstAttemptReply) firstAttemptReply, total(firstAttemptExchange) firstAttemptExchange,
     total(replied) replied,total(exchange) exchange,total(paywall) paywall,total(offers) offers,total(checkout) checkout,
     total(EXISTS(SELECT 1 FROM apple_ads_subscriptions s WHERE s.original_install_hash=x.install_hash
       AND s.first_trial_at BETWEEN x.cohort*86400 AND (?2+1)*86400-1)) trial,

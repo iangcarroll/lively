@@ -33,7 +33,7 @@ final class AppUsage {
 
     enum Action: String {
         case open, onboarding, settings, languages, address, typed, mic, listening
-        case turnOnline, turnOffline, turnTyped, exchange, firstReply, firstReplyMs
+        case turnOnline, turnOffline, turnTyped, exchange, firstReply, firstReplyMs, firstAttemptReply, firstAttemptExchange
         case reconnect, recovered, fallback, micDenied, micFailed, credentials, speechFailed, translationFailed
         case paywallSettings, paywallLimit, offers, unavailable, checkout, canceled, pending, purchaseFailed, restore
     }
@@ -56,6 +56,7 @@ final class AppUsage {
         // Optional so older installations can keep their existing usage queue.
         var cohort: Int?
         var onboarded: Bool?
+        var attemptedConversation: Bool?
         var product: [String: ProductDay]?
         var dirtyProduct: Set<String>?
         var crashes: [String: CrashSummary]?
@@ -165,7 +166,17 @@ final class AppUsage {
     }
 
     func action(_ action: Action, amount: Int = 1, mode: Mode = .app) {
-        guard let build = productBuild, var store = try? read() else { return }
+        _ = recordAction(action, amount: amount, mode: mode)
+    }
+
+    func beginConversation(mode: Mode) -> Bool {
+        recordAction(.mic, amount: 1, mode: mode)
+    }
+
+    private func recordAction(_ action: Action, amount: Int, mode: Mode) -> Bool {
+        guard let build = productBuild, var store = try? read() else { return false }
+        let firstAttempt = action == .mic && store.attemptedConversation != true
+        if firstAttempt { store.attemptedConversation = true }
         let today = Int(now().timeIntervalSince1970 / 86_400)
         let key = "\(today):\(build):\(mode.rawValue)"
         let cohort = store.cohort ?? today
@@ -180,7 +191,7 @@ final class AppUsage {
         rows[key] = row
         store.product = rows
         store.dirtyProduct = (store.dirtyProduct ?? []).intersection(rows.keys).union([key])
-        try? save(store)
+        do { try save(store) } catch { return false }
         if actionUpload == nil {
             actionUpload = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(5))
@@ -188,6 +199,7 @@ final class AppUsage {
                 await self?.sync()
             }
         }
+        return firstAttempt
     }
 
     var receivesDiagnostics: Bool { productBuild != nil }

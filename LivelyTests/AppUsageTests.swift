@@ -74,11 +74,11 @@ struct AppUsageTests {
 struct ProductMetricsTests {
     @Test func firstReplyAndTwoWayExchangeAreCountedOncePerListeningAttempt() {
         var recorded: [AppUsage.Action: Int] = [:]
-        let session = ConversationMetrics(start: 10) { recorded[$0, default: 0] += $1 }
+        let session = ConversationMetrics(firstAttempt: true, start: 10) { recorded[$0, default: 0] += $1 }
         session.displayed(now: 11.25)
         session.displayed(now: 12)
         for direction in [false, false, true, false] { session.translated(towardListener: direction) }
-        #expect(recorded == [.firstReply: 1, .firstReplyMs: 1250, .exchange: 1])
+        #expect(recorded == [.firstReply: 1, .firstReplyMs: 1250, .exchange: 1, .firstAttemptReply: 1, .firstAttemptExchange: 1])
     }
 
     @Test func reconnectsAreCountedPerInterruptionAcrossIntermediateStates() {
@@ -96,6 +96,7 @@ struct ProductMetricsTests {
         let install = UUID(), broker = URL(string: "https://example.test")!
         let offline = AppUsage(directory: folder, broker: broker, productBuild: "12", productID: { install }) { _ in false }
         offline.foreground(true)
+        #expect(offline.beginConversation(mode: .app))
         offline.action(.settings)
         offline.action(.turnOnline)
         await offline.sync()
@@ -107,13 +108,14 @@ struct ProductMetricsTests {
             }
             return true
         }
+        #expect(!next.beginConversation(mode: .app))
         next.action(.checkout)
         await next.sync()
         await next.sync()
         #expect(rows.map(\.build) == ["12","13"])
         #expect(rows.map(\.cohort).allSatisfy { $0 == rows.first?.day })
-        #expect(rows.first?.counts == ["open":1,"settings":1,"turnOnline":1])
-        #expect(rows.last?.counts == ["checkout":1])
+        #expect(rows.first?.counts == ["open":1,"mic":1,"settings":1,"turnOnline":1])
+        #expect(rows.last?.counts == ["mic":1,"checkout":1])
     }
 
     @Test func lateFinalTranslationCountsOnceAcrossRepeatedSpeechUpdates() throws {

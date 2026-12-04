@@ -249,8 +249,8 @@ final class ConversationStore {
 
     func startListening() {
         guard !isListening, listeningStart == nil else { return }
-        AppUsage.shared?.action(.mic, mode: speechMetricsMode)
-        metricsSession = ConversationMetrics { [weak self] action, amount in
+        let firstAttempt = AppUsage.shared?.beginConversation(mode: speechMetricsMode) == true
+        metricsSession = ConversationMetrics(firstAttempt: firstAttempt) { [weak self] action, amount in
             AppUsage.shared?.action(action, amount: amount, mode: self?.speechMetricsMode ?? .app)
         }
         synchronizeLanguages()
