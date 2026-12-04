@@ -381,6 +381,7 @@ final class ConversationStore {
     private func sourceChanged(_ source: HybridSpeechEngine.Source, replayed: TimeInterval) {
         switch source {
         case .local:
+            if isListening && !isUsingOnDevice { AppUsage.shared?.action(.fallback, mode: .offline) }
             translator = fallbackTranslator
             isUsingOnDevice = true
             usingStopgap = true
@@ -443,8 +444,8 @@ final class ConversationStore {
     /// Replaces a failed cloud session with the on-device one, keeping the
     /// microphone and the rest of the conversation running.
     private func fallBackToOnDevice(reason: String) {
-        if isListening { AppUsage.shared?.action(.fallback, mode: speechMetricsMode) }
         guard canFallBackToOnDevice else { return }
+        AppUsage.shared?.action(.fallback, mode: .offline)
         didFallBackToOnDevice = true
         isUsingOnDevice = true
         // The failed session's turn can't continue on the new engine.
@@ -476,6 +477,7 @@ final class ConversationStore {
         // transcript if listening ends before it does.
         for utterance in utterances where utterance.isProvisional {
             utterance.isProvisional = false
+            countTranslation(utterance, mode: .offline)
         }
         pendingDiscard = nil
         pendingDiscardCutoff = nil
@@ -1136,11 +1138,11 @@ final class ConversationStore {
     }
 
     private func observeFirstReply(_ line: Utterance) {
-        guard !line.submittedAsText, line.hasContent, !line.translation.isEmpty else { return }
+        guard !line.submittedAsText, line.hasContent, !line.translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         line.metricsSession?.displayed()
     }
 
-    private func countTranslation(_ line: Utterance) {
+    private func countTranslation(_ line: Utterance, mode: AppUsage.Mode? = nil) {
         observeFirstReply(line)
         guard !line.countedTranslation, line.isFinal, !line.isProvisional, line.hasContent,
               line.translationState == .current, !line.translation.isEmpty else { return }
@@ -1148,7 +1150,8 @@ final class ConversationStore {
         if line.submittedAsText {
             AppUsage.shared?.action(.turnTyped)
         } else {
-            AppUsage.shared?.action(speechMetricsMode == .offline ? .turnOffline : .turnOnline, mode: speechMetricsMode)
+            let effectiveMode = mode ?? speechMetricsMode
+            AppUsage.shared?.action(effectiveMode == .offline ? .turnOffline : .turnOnline, mode: effectiveMode)
             line.metricsSession?.translated(towardListener: line.target.map { $0 == line.listenerLanguage })
         }
     }
