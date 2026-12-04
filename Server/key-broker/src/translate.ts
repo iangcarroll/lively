@@ -83,13 +83,15 @@ export async function translate(request: Request, env: Env, now: number): Promis
         thinking: { type: "disabled" },
       },
     });
-  } catch (e) {
-    console.error("AI Gateway request failed", e);
+  } catch {
+    console.error("AI Gateway request failed");
     await refund(env, charges);
     return error(502, "upstream", "Couldn't reach the translation service.", 2);
   }
   if (!upstream.ok || !upstream.body) {
-    console.error("DeepSeek returned", upstream.status, await upstream.text().catch(() => ""));
+    // Upstream errors can echo the input. Only log the HTTP status.
+    console.error("DeepSeek returned", upstream.status);
+    await upstream.body?.cancel().catch(() => {});
     await refund(env, charges);
     return error(502, "upstream", "The translation service didn't answer.", 5);
   }
