@@ -24,10 +24,16 @@ const PUBLIC_PAGES = new Set(["/", "/privacy", "/support", "/terms", "/delete-ac
 const privacy = page(
   "Privacy Policy",
   `<p><strong>Last updated December 4, 2026</strong></p>
-  <p>We don’t record your conversations. We use information as needed to provide, maintain, and improve Lively.</p>
-  <p>Our service providers include <a href="https://soniox.com/policies/privacy-policy">Soniox</a>, <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html">DeepSeek</a>, <a href="https://legal.mistral.ai/terms/privacy-policy/">Mistral</a>, <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, and <a href="https://www.apple.com/legal/privacy/">Apple</a>.</p>
-  <p>You can delete your account in Settings → Account → Delete Account or on our <a href="/delete-account">account deletion page</a>.</p>
-  <p>For privacy questions, contact Cautela Limited at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`,
+  <p>Cautela Limited, a Hong Kong company, operates Lively. This policy explains how we handle personal information when you use Lively and how you can exercise your privacy choices.</p>
+  <h2>Your conversations</h2>
+  <p>We don’t record your conversations or keep copies of them on our servers. You can translate on your device. If you choose an online service, its provider receives the content needed to fulfil your request.</p>
+  <h2>How we use information</h2>
+  <p>We use information to provide, maintain, and improve Lively, respond to requests, and protect the service from abuse. This includes understanding how people find Lively and how well it works. We keep personal information only as long as reasonably needed for these purposes or to meet legal obligations.</p>
+  <h2>Service providers and sharing</h2>
+  <p>We work with service providers to operate Lively, including <a href="https://soniox.com/policies/privacy-policy">Soniox</a>, <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html">DeepSeek</a>, <a href="https://legal.mistral.ai/terms/privacy-policy/">Mistral</a>, <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, and <a href="https://www.apple.com/legal/privacy/">Apple</a>. We may also disclose information when required by law. We don’t sell personal information or track you across other companies’ apps or websites.</p>
+  <h2>Your choices</h2>
+  <p>You can use Lively without an account. If you have an account, you can delete it in Settings → Account → Delete Account or on our <a href="/delete-account">account deletion page</a>.</p>
+  <p>To ask a privacy question or request access to, correction of, or deletion of your personal information, contact Cautela Limited at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`,
 );
 
 const support = page(
