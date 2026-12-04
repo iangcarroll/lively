@@ -17,6 +17,7 @@ struct LivelyApp: App {
                 #if os(iOS)
                 .task(id: scenePhase) {
                     guard scenePhase == .active else { return }
+                    CrashReporting.shared.start()
                     await AppleAdsAttribution.shared.collect()
                 }
                 #endif

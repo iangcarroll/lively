@@ -1,3 +1,5 @@
+import { recordCrash, recordIOSMetrics } from "./ios-metrics";
+import { recordOutcome } from "./broker-health";
 export { StaffExperiments } from "./staff/experiments";
 export { StaffBids } from "./staff/bids";
 export { StaffReports } from "./staff/reports";
@@ -32,6 +34,8 @@ const privacy = page(
   <h2>Usage and advertising</h2>
   <p>We use information about your installation, network address and usage to apply daily limits and prevent abuse. We keep usage counts for a limited time. We test daily free listening limits by installation or signed-in account and count how often each limit is reached.</p>
   <p>To understand how often people use Lively, we count app opens, moves to the background and time spent in the foreground. We send daily totals, the app platform and a random installation identifier to our own backend. We retain daily totals by installation for 30 days and show staff aggregate counts. These reports contain no account or conversation data.</p>
+  <p>On iPhone and iPad, we also count actions such as finishing setup, opening Settings, starting a conversation, seeing a translated line, reconnecting and opening Pro. We measure how long the first translation takes. We use an installation identifier to compare these counts with App Store ad attribution, trials and payments. These metrics contain no audio or translated text.</p>
+  <p>To diagnose problems, we count failed requests and later recoveries by app build. When iOS provides a crash diagnostic, Lively sends the build, crash type and locations in Lively’s code to our backend. We keep these reports for 30 days.</p>
   <p>We use a random installation identifier to show consistent Pro offers. We record which offer you see, where you open it, whether you start checkout, and store-confirmed trials and payments. We compare these results by offer and, when available, by the Apple Ads keyword that led to the download.</p>
   <p>If you find Lively through an App Store ad, Apple may tell us which campaign and keyword led to your download. We use that information to measure how often those downloads lead to a paid Pro subscription. Lively does not show ads, sell personal information or track you across other companies’ apps and websites.</p>
   <h2>Service providers</h2>
@@ -93,6 +97,8 @@ const ROUTES: Record<string, { method: string; handle: (request: Request, env: E
   "/v1/play/notifications": { method: "POST", handle: playNotification },
   "/v1/paywall": { method: "POST", handle: paywall },
   "/v1/allowance": { method: "POST", handle: getAllowance },
+  "/v1/ios-crashes": { method: "POST", handle: recordCrash },
+  "/v1/ios-metrics": { method: "POST", handle: recordIOSMetrics },
   "/v1/app-usage": { method: "POST", handle: recordAppUsage },
   "/v1/translate": { method: "POST", handle: translate },
   "/v1/auth/email/start": { method: "POST", handle: startEmailSignIn },
@@ -109,7 +115,7 @@ const ROUTES: Record<string, { method: string; handle: (request: Request, env: E
 
 // The entry module may only export handlers, so the logic lives in broker.ts.
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     // Move human-facing pages while preserving API calls from installed builds.
     // Redirecting authenticated API requests across hosts can drop their headers.
@@ -137,7 +143,18 @@ export default {
     const route = Object.hasOwn(ROUTES, url.pathname) ? ROUTES[url.pathname] : undefined;
     if (!route) return error(404, "not_found", "No such endpoint.");
     if (request.method !== route.method) return error(405, "method_not_allowed", `Use ${route.method}.`);
-    return route.handle(request, env, Date.now());
+    const now = Date.now();
+    let result: Response | undefined;
+    try {
+      result = await route.handle(request, env, now);
+      return result;
+    } finally {
+      if (ctx) {
+        const sample = result && result.status >= 400 ? result.clone() : result;
+        ctx.waitUntil(recordOutcome(env, request, url.pathname, now, sample)
+          .catch(() => console.error("Broker outcome recording failed")));
+      }
+    }
   },
 
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
@@ -146,6 +163,12 @@ export default {
     await env.DB.prepare("DELETE FROM listening_grants WHERE day < ?").bind(Math.floor(now / DAY_MS) - 1).run();
     await deleteExpiredAuth(env, now);
     await env.DB.prepare("DELETE FROM app_usage_days WHERE day < ?").bind(Math.floor(now / DAY_MS) - 29).run();
+    const cutoff = Math.floor(now / DAY_MS) - 29;
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM ios_crashes WHERE day < ?").bind(cutoff),
+      env.DB.prepare("DELETE FROM ios_action_days WHERE day < ?").bind(cutoff),
+      env.DB.prepare("DELETE FROM broker_outcomes WHERE day < ?").bind(cutoff),
+    ]);
     // Subscription history (subscription_observations, subscription_events) is kept for staff support.
     await resolveAppleAdsKeywords(env);
   },

@@ -4,7 +4,7 @@ import { error, hash, INSTALL_ID, networkOf, type Env } from "./broker";
 export const DAY_MS = 86_400_000;
 export type Platform = "ios" | "macos" | "android";
 
-async function readBatch(request: Request): Promise<unknown> {
+export async function readBatch(request: Request): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder();

@@ -1,3 +1,4 @@
+import { insights, defaultFilter, type Insights, type InsightFilter } from "./insights";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { AllowanceResult } from "../allowances";
 import { paywallReport, type PaywallRow } from "./paywalls";
@@ -78,6 +79,7 @@ export interface Usage {
 }
 
 export interface Overview {
+  insights: Insights;
   allowances: AllowanceResult[];
   paywalls: PaywallRow[];
   paywallFollowUp: PaywallRow[];
@@ -94,7 +96,7 @@ export interface Overview {
 // Only this named service binding can read these projections. The staff web
 // Worker has neither a SQL binding nor any of the broker's provider secrets.
 export class StaffReports extends WorkerEntrypoint<Env> {
-  async overview(): Promise<Overview> {
+  async overview(filter: InsightFilter = defaultFilter): Promise<Overview> {
     const now = Date.now();
     const epochDay = Math.floor(now / DAY_MS);
     const today = epochDay * DAY_MS;
@@ -127,6 +129,7 @@ export class StaffReports extends WorkerEntrypoint<Env> {
     const usageCounts = new Map(usageDays.results.map(row => [isoDay(Number(row.day) * DAY_MS), Number(row.count)]));
     const { dau, wau, mau } = active.results[0];
     return {
+      insights: await insights(db, now, filter),
       allowances: (await db.prepare("SELECT * FROM allowance_results ORDER BY experiment,tier,arm").all<AllowanceResult>()).results,
       paywalls: await paywallReport(db, now),
       paywallFollowUp: await paywallReport(db, now, 60),

@@ -69,3 +69,100 @@ struct AppUsageTests {
         #expect(batches.allSatisfy { $0.days[0].opens == 1 })
     }
 }
+
+@MainActor
+struct ProductMetricsTests {
+    @Test func firstReplyAndTwoWayExchangeAreCountedOncePerListeningAttempt() {
+        var recorded: [AppUsage.Action: Int] = [:]
+        let session = ConversationMetrics(start: 10) { recorded[$0, default: 0] += $1 }
+        session.displayed(now: 11.25)
+        session.displayed(now: 12)
+        for direction in [false, false, true, false] { session.translated(towardListener: direction) }
+        #expect(recorded == [.firstReply: 1, .firstReplyMs: 1250, .exchange: 1])
+    }
+
+    @Test func reconnectsAreCountedPerInterruptionAcrossIntermediateStates() {
+        var recorded: [AppUsage.Action: Int] = [:]
+        let session = ConversationMetrics { recorded[$0, default: 0] += $1 }
+        for state: SpeechEngineStatus in [.connecting, .live, .reconnecting, .connecting, .reconnecting, .live, .live, .reconnecting] {
+            session.connection(state)
+        }
+        #expect(recorded == [.reconnect: 2, .recovered: 1])
+    }
+
+    @Test func queuedActionsSurviveOfflineRelaunchAndKeepTheOriginalBuild() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let install = UUID(), broker = URL(string: "https://example.test")!
+        let offline = AppUsage(directory: folder, broker: broker, productBuild: "12", productID: { install }) { _ in false }
+        offline.foreground(true)
+        offline.action(.settings)
+        offline.action(.turnOnline)
+        await offline.sync()
+        var rows: [AppUsage.ProductDay] = []
+        let next = AppUsage(directory: folder, broker: broker, productBuild: "13", productID: { install }) { request in
+            if request.url?.lastPathComponent == "ios-metrics" {
+                #expect(request.value(forHTTPHeaderField: "Lively-Paywall-ID") == install.uuidString)
+                rows.append(try JSONDecoder().decode(AppUsage.ProductDay.self, from: #require(request.httpBody)))
+            }
+            return true
+        }
+        next.action(.checkout)
+        await next.sync()
+        await next.sync()
+        #expect(rows.map(\.build) == ["12","13"])
+        #expect(rows.map(\.cohort).allSatisfy { $0 == rows.first?.day })
+        #expect(rows.first?.counts == ["open":1,"settings":1,"turnOnline":1])
+        #expect(rows.last?.counts == ["checkout":1])
+    }
+
+    @Test func lateFinalTranslationCountsOnceAcrossRepeatedSpeechUpdates() throws {
+        let store = ConversationStore()
+        var segment = SpeechSegment(id: 1, source: "Hello", translation: "", stableTranslation: "",
+                                    language: .english, isClosed: false)
+        store.handle(.segment(segment))
+        let line = try #require(store.utterances.first)
+        var replies = 0
+        line.metricsSession = ConversationMetrics { action, amount in
+            if action == .firstReply { replies += amount }
+        }
+        segment.isClosed = true
+        store.handle(.segment(segment))
+        #expect(!line.countedTranslation)
+        segment.translation = "Bonjour"
+        store.handle(.segment(segment))
+        store.handle(.segment(segment))
+        #expect(store.utterances.count == 1)
+        #expect(line.countedTranslation && replies == 1)
+    }
+
+    @Test func crashSurvivesOfflineRelaunchWithoutDuplicateUploads() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let broker = URL(string: "https://report.example")!
+        let day = Int(Date.now.timeIntervalSince1970 / 86_400)
+        let crash = CrashSummary(id: UUID().uuidString, day: day, build: "12", signal: 11, exception: 1, frames: [])
+        let offline = AppUsage(directory: folder, broker: broker, productBuild: "12") { _ in false }
+        offline.enqueueCrashes([crash, crash])
+        await offline.sync()
+        var sent: [CrashSummary] = []
+        let upgraded = AppUsage(directory: folder, broker: broker, productBuild: "13") { request in
+            #expect(request.url?.path == "/v1/ios-crashes")
+            #expect(UUID(uuidString: request.value(forHTTPHeaderField: "Lively-Usage-ID") ?? "") != nil)
+            sent.append(try JSONDecoder().decode(CrashSummary.self, from: #require(request.httpBody)))
+            return true
+        }
+        await upgraded.sync()
+        await upgraded.sync()
+        #expect(sent == [crash])
+    }
+
+    @Test func crashFramesContainOnlyAttributedAppOffsets() throws {
+        let uuid = UUID().uuidString
+        let app: [String:Any] = ["binaryName":"Lively","binaryUUID":uuid,"offsetIntoBinaryTextSegment":258,"address":987]
+        let os: [String:Any] = ["binaryName":"libsystem","subFrames":[app]]
+        let tree: [String:Any] = ["callStacks":[["threadAttributed":false,"callStackRootFrames":[app]],
+                                               ["threadAttributed":true,"callStackRootFrames":[os]]]]
+        #expect(CrashSummary.appFrames(try JSONSerialization.data(withJSONObject:tree)) == [uuid.lowercased()+"+102"])
+    }
+}

@@ -1,3 +1,4 @@
+import { insightFilter } from "./insights";
 import { experimentsPage } from "./experiment-views";
 import type { StaffExperiments } from "./experiments";
 import { authorizeStaff, type StaffPolicy } from "./access";
@@ -87,7 +88,8 @@ export default {
         "/subscriptions": "subscriptions", "/bids": "bids", "/paywalls": "paywalls" };
       const section = edit ? "bids" : detail ? "subscriptions" : Object.hasOwn(paths, url.pathname) ? paths[url.pathname] : undefined;
       const filter = url.pathname === "/subscriptions" ? subscriptionFilter(url.search) : null;
-      if (url.search && !(url.pathname === "/bids" && /^\?campaign=[1-9]\d*$/.test(url.search)) && !filter) return response("Use the search form.", 400);
+      const insights = section === "overview" ? insightFilter(url.searchParams) : null;
+      if (url.search && !insights && !(url.pathname === "/bids" && /^\?campaign=[1-9]\d*$/.test(url.search)) && !filter) return response("Use the search form.", 400);
       if (url.pathname === "/console.css" && request.method === "GET") return response(styles, 200, "text/css");
       if (!section) return response("Not found", 404);
       action = section;
@@ -148,7 +150,7 @@ export default {
       let html: string;
       let outcome = "viewed";
       if (request.method === "GET") {
-        if (section === "overview") html = overviewPage(access, await env.REPORTS.overview());
+        if (section === "overview") html = overviewPage(access, await env.REPORTS.overview(insights ?? undefined));
         else if (section === "users") html = accountPage(access);
         else if (detail) {
           action = "subscription_detail";
