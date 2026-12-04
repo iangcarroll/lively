@@ -1137,19 +1137,14 @@ final class ConversationStore {
         isUsingOnDevice || usesOnDeviceServices ? .offline : .online
     }
 
-    private func observeFirstReply(_ line: Utterance) {
-        guard !line.submittedAsText, line.hasContent, !line.translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        line.metricsSession?.displayed()
-    }
-
     private func countTranslation(_ line: Utterance, mode: AppUsage.Mode? = nil) {
-        observeFirstReply(line)
         guard !line.countedTranslation, line.isFinal, !line.isProvisional, line.hasContent,
-              line.translationState == .current, !line.translation.isEmpty else { return }
+              line.translationState == .current, !line.translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         line.countedTranslation = true
         if line.submittedAsText {
             AppUsage.shared?.action(.turnTyped)
         } else {
+            line.metricsSession?.displayed()
             let effectiveMode = mode ?? speechMetricsMode
             AppUsage.shared?.action(effectiveMode == .offline ? .turnOffline : .turnOnline, mode: effectiveMode)
             line.metricsSession?.translated(towardListener: line.target.map { $0 == line.listenerLanguage })
@@ -1363,10 +1358,7 @@ final class ConversationStore {
                             return
                         }
                         output += token
-                        if streamLive {
-                            utterance.translation = output
-                            self?.observeFirstReply(utterance)
-                        }
+                        if streamLive { utterance.translation = output }
                     }
                     if Task.isCancelled { return }
                     guard utterance.sourceLanguage == language, utterance.target == target,

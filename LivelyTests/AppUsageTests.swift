@@ -38,7 +38,7 @@ struct AppUsageTests {
         var uploaded: [URLRequest] = []
         let next = AppUsage(directory: folder, broker: broker, now: { now }, uptime: { elapsed }) {
             uploaded.append($0)
-            return true
+            return 204
         }
         await next.sync()
         await next.sync()
@@ -60,7 +60,7 @@ struct AppUsageTests {
         client = AppUsage(directory: folder, broker: URL(string: "https://report.example")!) { request in
             batches.append(try JSONDecoder().decode(Batch.self, from: #require(request.httpBody)))
             if batches.count == 1 { client.foreground(false) }
-            return true
+            return 204
         }
         client.foreground(true)
         await client.sync()
@@ -94,7 +94,7 @@ struct ProductMetricsTests {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let install = UUID(), broker = URL(string: "https://example.test")!
-        let offline = AppUsage(directory: folder, broker: broker, productBuild: "12", productID: { install }) { _ in false }
+        let offline = AppUsage(directory: folder, broker: broker, productBuild: "12", productID: { install }) { _ in 503 }
         offline.foreground(true)
         #expect(offline.beginConversation(mode: .app))
         offline.action(.settings)
@@ -106,7 +106,7 @@ struct ProductMetricsTests {
                 #expect(request.value(forHTTPHeaderField: "Lively-Paywall-ID") == install.uuidString)
                 rows.append(try JSONDecoder().decode(AppUsage.ProductDay.self, from: #require(request.httpBody)))
             }
-            return true
+            return 204
         }
         #expect(!next.beginConversation(mode: .app))
         next.action(.checkout)
@@ -128,8 +128,13 @@ struct ProductMetricsTests {
         line.metricsSession = ConversationMetrics { action, amount in
             if action == .firstReply { replies += amount }
         }
+        segment.translation = "Bon"
+        store.handle(.segment(segment))
+        #expect(replies == 0)
+        segment.translation = ""
         segment.isClosed = true
         store.handle(.segment(segment))
+        #expect(replies == 0)
         #expect(!line.countedTranslation)
         segment.translation = "Bonjour"
         store.handle(.segment(segment))
@@ -144,7 +149,7 @@ struct ProductMetricsTests {
         let broker = URL(string: "https://report.example")!
         let day = Int(Date.now.timeIntervalSince1970 / 86_400)
         let crash = CrashSummary(id: UUID().uuidString, day: day, build: "12", signal: 11, exception: 1, frames: [])
-        let offline = AppUsage(directory: folder, broker: broker, productBuild: "12") { _ in false }
+        let offline = AppUsage(directory: folder, broker: broker, productBuild: "12") { _ in 503 }
         offline.enqueueCrashes([crash, crash])
         await offline.sync()
         var sent: [CrashSummary] = []
@@ -152,11 +157,47 @@ struct ProductMetricsTests {
             #expect(request.url?.path == "/v1/ios-crashes")
             #expect(UUID(uuidString: request.value(forHTTPHeaderField: "Lively-Usage-ID") ?? "") != nil)
             sent.append(try JSONDecoder().decode(CrashSummary.self, from: #require(request.httpBody)))
-            return true
+            return 204
         }
         await upgraded.sync()
         await upgraded.sync()
         #expect(sent == [crash])
+    }
+
+    @Test func clockCorrectionAndRejectedItemsDoNotBlockLaterUploads() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let broker = URL(string: "https://report.example")!, install = UUID()
+        let today = Int(Date.now.timeIntervalSince1970 / 86_400)
+        var date = Date(timeIntervalSince1970: Double(today + 10) * 86_400)
+        let offline = AppUsage(directory: folder, broker: broker, now: { date }, productBuild: "12", productID: { install }) { _ in 503 }
+        offline.action(.open)
+        date = Date(timeIntervalSince1970: Double(today - 1) * 86_400)
+        offline.action(.open)
+        date.addTimeInterval(86_400)
+        offline.action(.settings)
+        let reports = ["old", "valid"].map { CrashSummary(id: $0, day: today, build: "12", signal: 11, exception: 1, frames: []) }
+        offline.enqueueCrashes(reports)
+        await offline.sync()
+
+        var days: [AppUsage.ProductDay] = []
+        var crashIDs: [String] = []
+        let client = AppUsage(directory: folder, broker: broker, now: { date }, productBuild: "13", productID: { install }) { request in
+            let body = try #require(request.httpBody)
+            if request.url?.lastPathComponent == "ios-crashes" {
+                let report = try JSONDecoder().decode(CrashSummary.self, from: body)
+                crashIDs.append(report.id)
+                return report.id == "old" ? 400 : 204
+            }
+            let row = try JSONDecoder().decode(AppUsage.ProductDay.self, from: body)
+            days.append(row)
+            return row.day < today ? 400 : 204
+        }
+        await client.sync()
+        await client.sync()
+        #expect(days.map(\.day) == [today - 1, today])
+        #expect(days.allSatisfy { $0.cohort == today - 1 })
+        #expect(crashIDs.sorted() == ["old", "valid"])
     }
 
     @Test func crashFramesContainOnlyAttributedAppOffsets() throws {

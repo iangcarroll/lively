@@ -41,7 +41,7 @@ export function insightPanels(data: Insights, now: number) {
             ["Onboarding completed", c.onboarding],
             ["Listening requested", c.mic],
             ["Microphone started", c.started],
-            ["First translated speech line", c.replied],
+            ["First completed speech translation", c.replied],
             ["Speech translated both ways", c.exchange],
           ])}</div>
     <div><h3>Pro purchase</h3>${cohort([
@@ -79,7 +79,7 @@ export function insightPanels(data: Insights, now: number) {
               "Mic starts",
               "Translated lines",
               "Reconnects",
-              "Avg. time to first line",
+              "Avg. time to first completed line",
             ],
             data.builds.map((b) => [
               escape(b.build),

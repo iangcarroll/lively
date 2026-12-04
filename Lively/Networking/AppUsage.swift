@@ -19,7 +19,8 @@ final class AppUsage {
         #endif
         return AppUsage(directory: URL.applicationSupportDirectory.appending(path: "AppUsage"), broker: broker, productBuild: build, productID: { AppleAdsAttribution.shared.paywallID }) { request in
             let (_, response) = try await session.data(for: request, delegate: nil)
-            return (response as? HTTPURLResponse)?.statusCode == 204
+            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+            return http.statusCode
         }
         #endif
     }
@@ -69,7 +70,7 @@ final class AppUsage {
 
     private let directory: URL
     private let broker: URL
-    private let send: (URLRequest) async throws -> Bool
+    private let send: (URLRequest) async throws -> Int
     private let now: () -> Date
     private let uptime: () -> TimeInterval
     private let productBuild: String?
@@ -83,7 +84,7 @@ final class AppUsage {
     init(directory: URL, broker: URL, now: @escaping () -> Date = { .now },
          uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
          productBuild: String? = nil, productID: @escaping () -> UUID? = { nil },
-         send: @escaping (URLRequest) async throws -> Bool) {
+         send: @escaping (URLRequest) async throws -> Int) {
         self.productBuild = productBuild
         self.productID = productID
         self.directory = directory
@@ -179,7 +180,8 @@ final class AppUsage {
         if firstAttempt { store.attemptedConversation = true }
         let today = Int(now().timeIntervalSince1970 / 86_400)
         let key = "\(today):\(build):\(mode.rawValue)"
-        let cohort = store.cohort ?? today
+        // The clock may have been set ahead when the app was first opened.
+        let cohort = min(store.cohort ?? today, today)
         let onboarded = store.onboarded ?? UserDefaults.standard.bool(forKey: "onboardingDone")
         store.cohort = cohort
         store.onboarded = onboarded
@@ -222,7 +224,10 @@ final class AppUsage {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(id.uuidString, forHTTPHeaderField: header)
         request.httpBody = try JSONEncoder().encode(value)
-        return try await send(request)
+        let status = try await send(request)
+        // A permanently invalid item must not block the rest of the local queue.
+        // Leave rate limits, outages, and endpoint rollout failures pending.
+        return status == 204 || status == 400 || status == 413 || status == 422
     }
 
     private func syncProduct() async throws {
@@ -266,7 +271,7 @@ final class AppUsage {
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 request.setValue(store.id.uuidString, forHTTPHeaderField: "Lively-Usage-ID")
                 request.httpBody = try JSONEncoder().encode(Batch(platform: platform, days: days))
-                guard try await send(request) else { return }
+                guard try await send(request) == 204 else { return }
                 // A close or the next open may have arrived during the upload.
                 var latest = try read()
                 guard latest.id == store.id else { return }
