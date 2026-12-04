@@ -24,11 +24,8 @@ const PUBLIC_PAGES = new Set(["/", "/privacy", "/support", "/terms", "/delete-ac
 const privacy = page(
   "Privacy Policy",
   `<p><strong>Last updated December 4, 2026</strong></p>
-  <p>Cautela Limited operates Lively. You can use Lively without an account.</p>
-  <p><strong>We don’t record your conversations or keep copies on our servers.</strong> On-device translation happens on your device. If you choose online translation or an online voice, the providers that power it process the audio or text needed for that feature.</p>
-  <p>We use information about how people find and use Lively to provide, maintain, protect and improve the service. We don’t sell personal information or track you across other companies’ apps or websites.</p>
-  <p>You can delete your account in Settings or on our <a href="/delete-account">account deletion page</a>. You can manage your subscription through the store where you subscribed.</p>
-  <p>For privacy questions or requests, email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`,
+  <p>We don’t record your conversations. We use information as needed to provide, maintain, and improve Lively.</p>
+  <p>For privacy questions, contact Cautela Limited at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`,
 );
 
 const support = page(
