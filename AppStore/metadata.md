@@ -111,7 +111,8 @@ The product IDs must match `Pro.productIDs` in the app and `APP_STORE_PRODUCT_ID
 - Data types (all declared linked; none used for tracking):
   - Email Address — app functionality; optional account authentication.
   - User ID — app functionality; optional account and provider credentials.
-  - Product Interaction — app functionality and analytics. Translation usage counters, daily foreground session statistics, Pro offer impressions and checkout starts.
+  - Product Interaction — app functionality and analytics. Translation usage counters, daily foreground sessions, onboarding and navigation actions, translated lines, reconnects, Pro offer impressions and checkout starts.
+  - Crash Data and Performance Data — app functionality and analytics. MetricKit crash signatures and Lively binary offsets, first-translation timing and broker failures. Review these App Store Connect answers before releasing the instrumented iOS build.
   - Device ID — app functionality, analytics and developer advertising or marketing. Used for abuse prevention, active installation counts and Apple Ads conversions.
   - Audio Data — app functionality and other purposes; provider processing and possible model training.
   - Other User Content — app functionality and other purposes; translation text and possible model training.

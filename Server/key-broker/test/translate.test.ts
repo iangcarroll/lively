@@ -121,6 +121,24 @@ describe("POST /v1/translate", () => {
     expect((await worker.fetch(translateRequest(HELLO), local)).status).toBe(502);
   });
 
+  it("keeps provider-echoed conversation text out of failure logs", async () => {
+    const echoed = crypto.randomUUID();
+    const logs = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      for (const respond of [
+        async () => new Response(echoed, { status: 400 }),
+        async () => { throw new Error(echoed); },
+      ]) {
+        const { env: local } = withGateway(respond);
+        expect((await worker.fetch(translateRequest(HELLO), local)).status).toBe(502);
+      }
+      expect(logs).toHaveBeenCalledTimes(2);
+      expect(logs.mock.calls.flat().map(String).join(" ")).not.toContain(echoed);
+    } finally {
+      logs.mockRestore();
+    }
+  });
+
   it("only allows POST", async () => {
     const { env: local } = withGateway();
     expect((await worker.fetch(new Request("https://broker.test/v1/translate"), local)).status).toBe(405);

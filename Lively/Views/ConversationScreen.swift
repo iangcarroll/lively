@@ -149,7 +149,7 @@ struct ConversationScreen: View {
             if !shown { editing = nil }
         }
         .onChange(of: showSettings) { _, shown in
-            if !shown { store.settingsDidClose() }
+            if shown { AppUsage.shared?.action(.settings) } else { store.settingsDidClose() }
         }
         .onChange(of: settings.languages) { _, _ in
             store.speechRoutingDidChange()
@@ -198,10 +198,10 @@ struct ConversationScreen: View {
                          })
         }
         .sheet(isPresented: $showLanguages, onDismiss: { store.settingsDidClose() }) {
-            LanguagesSheet(settings: settings)
+            LanguagesSheet(settings: settings).onAppear { AppUsage.shared?.action(.languages) }
         }
         .sheet(isPresented: $showAddress) {
-            AddressLookupView(initialLanguage: addressLanguage)
+            AddressLookupView(initialLanguage: addressLanguage).onAppear { AppUsage.shared?.action(.address) }
         }
         .onChange(of: store.isListening) { was, now in
             if was && !now { conversationPaused() }
@@ -364,6 +364,7 @@ struct ConversationScreen: View {
 
     private var onboarding: some View {
         OnboardingView(settings: settings) {
+            if !onboardingDone { AppUsage.shared?.action(.onboarding) }
             onboardingDone = true
             if settings.usesAutomaticLanguageDetection { listenerNear = true }
             else { nearLanguage = settings.languages.first }

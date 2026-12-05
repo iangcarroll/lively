@@ -12,9 +12,15 @@ final class AppUsage {
         #else
         guard let broker = SonioxKeyProvider.brokerURL, !UserDefaults.standard.bool(forKey: "LivelyDemo") else { return nil }
         let session = URLSession(configuration: .ephemeral)
-        return AppUsage(directory: URL.applicationSupportDirectory.appending(path: "AppUsage"), broker: broker) { request in
+        #if os(iOS)
+        let build = Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" ? nil : Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+        #else
+        let build: String? = nil
+        #endif
+        return AppUsage(directory: URL.applicationSupportDirectory.appending(path: "AppUsage"), broker: broker, productBuild: build, productID: { AppleAdsAttribution.shared.paywallID }) { request in
             let (_, response) = try await session.data(for: request, delegate: nil)
-            return (response as? HTTPURLResponse)?.statusCode == 204
+            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+            return http.statusCode
         }
         #endif
     }
@@ -26,10 +32,35 @@ final class AppUsage {
         var seconds = 0
     }
 
+    enum Action: String {
+        case open, onboarding, settings, languages, address, typed, mic, listening
+        case turnOnline, turnOffline, turnTyped, exchange, firstReply, firstReplyMs, firstAttemptReply, firstAttemptExchange
+        case reconnect, recovered, fallback, micDenied, micFailed, credentials, speechFailed, translationFailed
+        case paywallSettings, paywallLimit, offers, unavailable, checkout, canceled, pending, purchaseFailed, restore
+    }
+
+    enum Mode: String { case app, online, offline }
+
+    struct ProductDay: Codable, Equatable {
+        let day: Int
+        let build: String
+        let mode: String
+        let cohort: Int
+        let onboarded: Bool
+        var counts: [String: Int] = [:]
+    }
+
     private struct Store: Codable {
         var id = UUID()
         var days: [Int: Day] = [:]
         var pending: Set<Int> = []
+        // Optional so older installations can keep their existing usage queue.
+        var cohort: Int?
+        var onboarded: Bool?
+        var attemptedConversation: Bool?
+        var product: [String: ProductDay]?
+        var dirtyProduct: Set<String>?
+        var crashes: [String: CrashSummary]?
     }
 
     private struct Batch: Encodable {
@@ -39,17 +70,23 @@ final class AppUsage {
 
     private let directory: URL
     private let broker: URL
-    private let send: (URLRequest) async throws -> Bool
+    private let send: (URLRequest) async throws -> Int
     private let now: () -> Date
     private let uptime: () -> TimeInterval
+    private let productBuild: String?
+    private let productID: () -> UUID?
     private var cached: Store?
     private var started: TimeInterval?
     private var timer: Task<Void, Never>?
     private var syncing = false
+    private var actionUpload: Task<Void, Never>?
 
     init(directory: URL, broker: URL, now: @escaping () -> Date = { .now },
          uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-         send: @escaping (URLRequest) async throws -> Bool) {
+         productBuild: String? = nil, productID: @escaping () -> UUID? = { nil },
+         send: @escaping (URLRequest) async throws -> Int) {
+        self.productBuild = productBuild
+        self.productID = productID
         self.directory = directory
         self.broker = broker
         self.now = now
@@ -59,6 +96,7 @@ final class AppUsage {
 
     func foreground(_ active: Bool) {
         guard active != (started != nil) else { return }
+        if active { action(.open) }
         let timestamp = uptime()
         let elapsed = started.map { max(0, Int(timestamp - $0)) }
         started = active ? timestamp : nil
@@ -128,10 +166,95 @@ final class AppUsage {
         try? save(store)
     }
 
+    func action(_ action: Action, amount: Int = 1, mode: Mode = .app) {
+        _ = recordAction(action, amount: amount, mode: mode)
+    }
+
+    func beginConversation(mode: Mode) -> Bool {
+        recordAction(.mic, amount: 1, mode: mode)
+    }
+
+    private func recordAction(_ action: Action, amount: Int, mode: Mode) -> Bool {
+        guard let build = productBuild, var store = try? read() else { return false }
+        let firstAttempt = action == .mic && store.attemptedConversation != true
+        if firstAttempt { store.attemptedConversation = true }
+        let today = Int(now().timeIntervalSince1970 / 86_400)
+        let key = "\(today):\(build):\(mode.rawValue)"
+        // The clock may have been set ahead when the app was first opened.
+        let cohort = min(store.cohort ?? today, today)
+        let onboarded = store.onboarded ?? UserDefaults.standard.bool(forKey: "onboardingDone")
+        store.cohort = cohort
+        store.onboarded = onboarded
+        var rows = store.product ?? [:]
+        var row = rows[key] ?? ProductDay(day: today, build: build, mode: mode.rawValue, cohort: cohort, onboarded: onboarded)
+        let limit = action == .firstReplyMs ? 86_400_000 : 100_000
+        row.counts[action.rawValue] = min(limit, row.counts[action.rawValue, default: 0] + amount)
+        rows = rows.filter { (today - 29...today).contains($0.value.day) }
+        rows[key] = row
+        store.product = rows
+        store.dirtyProduct = (store.dirtyProduct ?? []).intersection(rows.keys).union([key])
+        do { try save(store) } catch { return false }
+        if actionUpload == nil {
+            actionUpload = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                self?.actionUpload = nil
+                await self?.sync()
+            }
+        }
+        return firstAttempt
+    }
+
+    var receivesDiagnostics: Bool { productBuild != nil }
+
+    func enqueueCrashes(_ summaries: [CrashSummary]) {
+        guard productBuild != nil, !summaries.isEmpty, var store = try? read() else { return }
+        var pending = store.crashes ?? [:]
+        let today = Int(now().timeIntervalSince1970 / 86_400)
+        pending = pending.filter { $0.value.day >= today - 29 }
+        for crash in summaries where crash.day >= today - 29 { pending[crash.id] = crash }
+        store.crashes = pending
+        try? save(store)
+        Task { await sync() }
+    }
+
+    private func upload<T: Encodable>(_ value: T, path: String, header: String, id: UUID) async throws -> Bool {
+        var request = URLRequest(url: broker.appending(path: path))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 10
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(id.uuidString, forHTTPHeaderField: header)
+        request.httpBody = try JSONEncoder().encode(value)
+        let status = try await send(request)
+        // A permanently invalid item must not block the rest of the local queue.
+        // Leave rate limits, outages, and endpoint rollout failures pending.
+        return status == 204 || status == 400 || status == 413 || status == 422
+    }
+
+    private func syncProduct() async throws {
+        while let store = try? read(), let key = store.dirtyProduct?.sorted().first,
+              let row = store.product?[key], let id = productID() {
+            guard try await upload(row, path: "v1/ios-metrics", header: "Lively-Paywall-ID", id: id) else { return }
+            var latest = try read()
+            if latest.product?[key] == row { latest.dirtyProduct?.remove(key) }
+            try save(latest)
+        }
+    }
+
+    private func syncCrashes() async throws {
+        while let store = try? read(), let crash = store.crashes?.values.first {
+            guard try await upload(crash, path: "v1/ios-crashes", header: "Lively-Usage-ID", id: store.id) else { return }
+            var latest = try read()
+            latest.crashes?.removeValue(forKey: crash.id)
+            try save(latest)
+        }
+    }
+
     func sync() async {
         guard !syncing else { return }
         syncing = true
         defer { syncing = false }
+        try? await syncCrashes()
+        try? await syncProduct()
         #if os(macOS)
         let platform = "macos"
         #else
@@ -148,7 +271,7 @@ final class AppUsage {
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 request.setValue(store.id.uuidString, forHTTPHeaderField: "Lively-Usage-ID")
                 request.httpBody = try JSONEncoder().encode(Batch(platform: platform, days: days))
-                guard try await send(request) else { return }
+                guard try await send(request) == 204 else { return }
                 // A close or the next open may have arrived during the upload.
                 var latest = try read()
                 guard latest.id == store.id else { return }

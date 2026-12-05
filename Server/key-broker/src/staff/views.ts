@@ -1,3 +1,4 @@
+import { insightPanels } from "./insight-views";
 import { planTitles } from "../offerings";
 import { paidLeader, revenueLeader, type PaywallRow } from "./paywalls";
 import type { Store } from "./observations";
@@ -124,6 +125,7 @@ export function overviewPage(access: Access, data: Overview) {
     <td class="num">${number(a.installs)}</td><td class="num">${number(a.paid)}</td></tr>`).join("")}</tbody></table>`
     : '<p class="empty">No attributed installs in this period.</p>';
   return page("overview", access, `<p class="intro">App usage, account growth and store activity <span>·</span> ${date(data.now)} UTC</p>
+    ${data.insights ? insightPanels(data.insights, data.now) : ""}
     ${appUsage(data.usage)}
     ${data.allowances?.length ? `<section class="panel"><h2>Daily free time tests</h2><div class="scroll"><table>
       <thead><tr><th>Test</th><th>Variant</th><th>Sign-in state</th><th>Daily minutes</th><th>Listeners</th><th>Reached limit</th><th>Limit rate</th></tr></thead>

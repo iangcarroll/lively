@@ -183,12 +183,12 @@ final class Pro {
         let monthly = products.first { $0.id == Paywall.prefix + "monthly" }?.price
         var offers: [Offer] = []
         for product in products {
-            guard let subscription = product.subscription, subscription.subscriptionPeriod.value == 1 else { continue }
+            guard let subscription = product.subscription else { continue }
             let title: String, period: String
-            switch subscription.subscriptionPeriod.unit {
-            case .year: title = String(localized: "Yearly"); period = String(localized: "year")
-            case .month: title = String(localized: "Monthly"); period = String(localized: "month")
-            case .week: title = String(localized: "Weekly"); period = String(localized: "week")
+            switch (subscription.subscriptionPeriod.unit, subscription.subscriptionPeriod.value) {
+            case (.year, 1): title = String(localized: "Yearly"); period = String(localized: "year")
+            case (.month, 1): title = String(localized: "Monthly"); period = String(localized: "month")
+            case (.week, 1), (.day, 7): title = String(localized: "Weekly"); period = String(localized: "week")
             default: continue
             }
             var trial = false

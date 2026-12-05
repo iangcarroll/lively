@@ -90,9 +90,10 @@ export async function recordAppleAdsPurchase(t: SignedTransaction, env: Env): Pr
   const paidAt = validID(t.price) ? nowSeconds(t.purchaseDate) : null;
   if (!initialInstall && paidAt === null) return;
   await env.DB.prepare(
-    "INSERT INTO apple_ads_subscriptions (subscription_hash, original_install_hash, first_paid_at) VALUES (?1, ?2, ?3) " +
+    "INSERT INTO apple_ads_subscriptions (subscription_hash, original_install_hash, first_paid_at, first_trial_at) VALUES (?1, ?2, ?3, ?4) " +
     "ON CONFLICT(subscription_hash) DO UPDATE SET " +
     "original_install_hash = coalesce(original_install_hash, excluded.original_install_hash), " +
+    "first_trial_at = CASE WHEN first_trial_at IS NULL OR excluded.first_trial_at < first_trial_at THEN excluded.first_trial_at ELSE first_trial_at END, " +
     "first_paid_at = CASE WHEN first_paid_at IS NULL OR excluded.first_paid_at < first_paid_at THEN excluded.first_paid_at ELSE first_paid_at END",
-  ).bind(await hash("apple-ads-subscription:" + t.originalTransactionId), initialInstall, paidAt).run();
+  ).bind(await hash("apple-ads-subscription:" + t.originalTransactionId), initialInstall, paidAt, t.price === 0 && t.offerType === 1 ? nowSeconds(t.purchaseDate) : null).run();
 }

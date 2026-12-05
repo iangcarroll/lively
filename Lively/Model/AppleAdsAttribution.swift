@@ -45,7 +45,7 @@ final class AppleAdsAttribution {
     /// transaction will still carry the same UUID when its notification arrives.
     var purchaseOptions: Set<Product.PurchaseOption> {
         #if os(iOS)
-        guard let install = try? install(), install.attributed != false else { return [] }
+        guard let install = try? install() else { return [] }
         return [.appAccountToken(install.id)]
         #else
         return []

@@ -24,6 +24,7 @@ final class ConversationStore {
     }
 
     private(set) var utterances: [Utterance] = []
+    @ObservationIgnored private var metricsSession: ConversationMetrics?
     private(set) var isListening = false
     private(set) var status: ConnectionStatus = .idle
     private(set) var isOnline = true
@@ -248,6 +249,10 @@ final class ConversationStore {
 
     func startListening() {
         guard !isListening, listeningStart == nil else { return }
+        let firstAttempt = AppUsage.shared?.beginConversation(mode: speechMetricsMode) == true
+        metricsSession = ConversationMetrics(firstAttempt: firstAttempt) { [weak self] action, amount in
+            AppUsage.shared?.action(action, amount: amount, mode: self?.speechMetricsMode ?? .app)
+        }
         synchronizeLanguages()
         expireAutomaticContext(at: .now)
         #if DEBUG
@@ -261,6 +266,7 @@ final class ConversationStore {
         #endif
         let provider = settings.provider
         guard provider.id == SpeechProvider.onDevice.id || settings.hasCredentials else {
+            AppUsage.shared?.action(.credentials, mode: speechMetricsMode)
             let names = provider.credentials.map(\.name).formatted(.list(type: .and))
             alert = String(localized: "Add your \(names) in Settings to start.")
             return
@@ -274,6 +280,7 @@ final class ConversationStore {
             let permitted = await MicCapture.requestPermission()
             guard !Task.isCancelled, listeningGeneration == generation else { return }
             guard permitted else {
+                AppUsage.shared?.action(.micDenied, mode: speechMetricsMode)
                 alert = String(localized: "Lively needs microphone access. You can turn it on in Settings › Privacy & Security › Microphone.")
                 return
             }
@@ -290,8 +297,10 @@ final class ConversationStore {
             do {
                 // Capture serializes graph changes off the main thread.
                 try await mic.start()
+                if listeningGeneration == generation, isListening { AppUsage.shared?.action(.listening, mode: speechMetricsMode) }
             } catch {
                 guard !Task.isCancelled, listeningGeneration == generation else { return }
+                AppUsage.shared?.action(.micFailed, mode: speechMetricsMode)
                 stopListening()
                 releaseEngine()
                 alert = error.localizedDescription
@@ -372,6 +381,7 @@ final class ConversationStore {
     private func sourceChanged(_ source: HybridSpeechEngine.Source, replayed: TimeInterval) {
         switch source {
         case .local:
+            if isListening && !isUsingOnDevice { AppUsage.shared?.action(.fallback, mode: .offline) }
             translator = fallbackTranslator
             isUsingOnDevice = true
             usingStopgap = true
@@ -435,6 +445,7 @@ final class ConversationStore {
     /// microphone and the rest of the conversation running.
     private func fallBackToOnDevice(reason: String) {
         guard canFallBackToOnDevice else { return }
+        AppUsage.shared?.action(.fallback, mode: .offline)
         didFallBackToOnDevice = true
         isUsingOnDevice = true
         // The failed session's turn can't continue on the new engine.
@@ -466,6 +477,7 @@ final class ConversationStore {
         // transcript if listening ends before it does.
         for utterance in utterances where utterance.isProvisional {
             utterance.isProvisional = false
+            countTranslation(utterance, mode: .offline)
         }
         pendingDiscard = nil
         pendingDiscardCutoff = nil
@@ -628,6 +640,7 @@ final class ConversationStore {
     func submitTyped(_ text: String, language: Language) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        AppUsage.shared?.action(.typed)
         if isAutomaticLanguageMode {
             expireAutomaticContext(at: .now)
             automaticLastActivity = .now
@@ -637,6 +650,7 @@ final class ConversationStore {
             let utterance = Utterance(automaticSource: text, language: source, target: target,
                                       listenerLanguage: listenerLanguage, sessionID: automaticSessionID)
             utterance.isTyped = true
+            utterance.submittedAsText = true
             utterance.isFinal = true
             utterance.isAutomaticSourceFinal = true
             if target == nil {
@@ -651,6 +665,7 @@ final class ConversationStore {
         let detected = Language.detect(text, in: languages) ?? (languages.contains(language) ? language : languages.first)
         let utterance = Utterance(source: text, language: detected, languages: languages)
         utterance.isTyped = true
+        utterance.submittedAsText = true
         utterance.isFinal = true
         utterances.append(utterance)
         translate(utterance)
@@ -756,6 +771,7 @@ final class ConversationStore {
             } else {
                 utterance = Utterance(languages: languages)
                 utterance.isProvisional = usingStopgap
+                utterance.metricsSession = metricsSession
                 utterances.append(utterance)
                 current = utterance
             }
@@ -775,6 +791,7 @@ final class ConversationStore {
             } else {
                 utterance = Utterance(languages: languages)
                 utterance.isProvisional = usingStopgap
+                utterance.metricsSession = metricsSession
                 utterances.append(utterance)
                 current = utterance
             }
@@ -885,10 +902,12 @@ final class ConversationStore {
             utterance.isLate = segment.isCatchUp
             if segment.isCatchUp {
                 let index = min(dropoutIndex ?? utterances.count, utterances.count)
+                utterance.metricsSession = metricsSession
                 utterances.insert(utterance, at: index)
                 dropoutIndex = index + 1
                 automaticCatchUpUtterances[segment.id] = utterance
             } else {
+                utterance.metricsSession = metricsSession
                 utterances.append(utterance)
                 automaticSegmentUtterances[segment.id] = utterance
             }
@@ -993,6 +1012,7 @@ final class ConversationStore {
             silenceTimer?.cancel()
         }
         if segment.isClosed, !segment.isSourceFinal { settleInterruptedAutomaticTurn(utterance) }
+        countTranslation(utterance)
     }
 
     /// Bind only unresolved turns from this encounter. The most recent three
@@ -1044,10 +1064,12 @@ final class ConversationStore {
             }
             segmentUtterances = segmentUtterances.filter { $0.key == last || $0.value.isTyped }
             utterance = Utterance(languages: languages)
+            utterance.metricsSession = metricsSession
             utterances.append(utterance)
             segmentUtterances[segment.id] = utterance
         }
 
+        defer { countTranslation(utterance) }
         show(segment, in: utterance)
 
         if segment.isClosed {
@@ -1079,11 +1101,13 @@ final class ConversationStore {
             utterance = Utterance(languages: languages)
             utterance.isLate = true
             let index = min(dropoutIndex ?? utterances.count, utterances.count)
+            utterance.metricsSession = metricsSession
             utterances.insert(utterance, at: index)
             dropoutIndex = index + 1
             catchUpUtterances[segment.id] = utterance
         }
 
+        defer { countTranslation(utterance) }
         show(segment, in: utterance)
         utterance.isFinal = segment.isClosed
         if utterance.hasContent { speak(utterance, stable: segment.stableTranslation, complete: false, completesTurn: false) }
@@ -1107,6 +1131,24 @@ final class ConversationStore {
         utterance.translatedSource = utterance.translation.isEmpty ? nil : utterance.trimmedSource
         utterance.translatedLanguage = utterance.translation.isEmpty ? nil : utterance.language
         utterance.translationState = segment.isClosed && !utterance.translation.isEmpty ? .current : .working
+    }
+
+    private var speechMetricsMode: AppUsage.Mode {
+        isUsingOnDevice || usesOnDeviceServices ? .offline : .online
+    }
+
+    private func countTranslation(_ line: Utterance, mode: AppUsage.Mode? = nil) {
+        guard !line.countedTranslation, line.isFinal, !line.isProvisional, line.hasContent,
+              line.translationState == .current, !line.translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        line.countedTranslation = true
+        if line.submittedAsText {
+            AppUsage.shared?.action(.turnTyped)
+        } else {
+            line.metricsSession?.displayed()
+            let effectiveMode = mode ?? speechMetricsMode
+            AppUsage.shared?.action(effectiveMode == .offline ? .turnOffline : .turnOnline, mode: effectiveMode)
+            line.metricsSession?.translated(towardListener: line.target.map { $0 == line.listenerLanguage })
+        }
     }
 
     private func convertScript(_ text: String, in language: Language) -> String {
@@ -1208,6 +1250,7 @@ final class ConversationStore {
         guard let utterance = current else { return }
         current = nil
         utterance.isFinal = true
+        defer { countTranslation(utterance) }
         if let replayed = pendingDiscard, !utterance.isProvisional, utterance.hasContent {
             pendingDiscard = nil
             discardProvisionalTurns(replayed: replayed)
@@ -1330,6 +1373,7 @@ final class ConversationStore {
                     utterance.translatedTarget = target
                     utterance.translationState = utterance.needsTranslation ? .working : .current
                     self?.translations[utterance.id] = nil
+                    self?.countTranslation(utterance)
                     if utterance.isFinal && utterance.translationState == .current {
                         self?.speak(utterance, stable: utterance.translation, complete: true)
                     }
@@ -1362,6 +1406,7 @@ final class ConversationStore {
                     attempt += 1
                     let permanent = (error as? TranslationError)?.isPermanent ?? false
                     if permanent || attempt >= 4 {
+                        AppUsage.shared?.action(.translationFailed, mode: self?.speechMetricsMode ?? .app)
                         utterance.translationState = .failed(error.localizedDescription)
                         self?.translations[utterance.id] = nil
                         return
@@ -1554,12 +1599,16 @@ final class ConversationStore {
             status = .idle
             return
         }
+        metricsSession?.connection(transcriberStatus)
         switch transcriberStatus {
         case .idle: status = .idle
         case .connecting: status = isOnline ? .connecting : .offline
-        case .live: status = .live
-        case .reconnecting: status = isOnline ? .reconnecting : .offline
+        case .live:
+            status = .live
+        case .reconnecting:
+            status = isOnline ? .reconnecting : .offline
         case .failed(let message):
+            AppUsage.shared?.action(.speechFailed, mode: speechMetricsMode)
             status = .failed(message)
             stopListening()
             releaseEngine()

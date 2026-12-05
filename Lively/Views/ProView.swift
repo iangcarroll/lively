@@ -85,9 +85,17 @@ struct ProView: View {
         }
         .background(Color(.canvas))
         .task {
+            AppUsage.shared?.action(limitReached ? .paywallLimit : .paywallSettings)
             await pro.refresh()
             guard !Task.isCancelled, !pro.isPro else { return }
-            storeState = await pro.loadOffers(placement: placement)
+            let result = await pro.loadOffers(placement: placement)
+            guard !Task.isCancelled else { return }
+            storeState = result
+            switch result {
+            case .ready: AppUsage.shared?.action(.offers)
+            case .unavailable: AppUsage.shared?.action(.unavailable)
+            case .loading: break
+            }
         }
     }
 
@@ -165,7 +173,9 @@ struct ProView: View {
     }
 
     private func buy(_ offer: Pro.Offer, reference: UUID?) {
+        guard !buying else { return }
         if let reference { Task { _ = await Paywall.request("checkout", placement: placement, reference: reference) } }
+        AppUsage.shared?.action(.checkout)
         buying = true
         errorMessage = nil
         Task {
@@ -175,18 +185,23 @@ struct ProView: View {
                 let options = reference.map { Set([Product.PurchaseOption.appAccountToken($0)]) } ?? AppleAdsAttribution.shared.purchaseOptions
                 switch try await purchase(product, options: options) {
                 case .success(.verified(let transaction)): await pro.didBuy(offer, transaction: transaction)
-                case .success(.unverified): errorMessage = String(localized: "The App Store couldn't verify that purchase.")
+                case .success(.unverified):
+                    AppUsage.shared?.action(.purchaseFailed)
+                    errorMessage = String(localized: "The App Store couldn't verify that purchase.")
                 // Waiting on Ask to Buy, or closed without buying.
-                case .pending, .userCancelled: break
+                case .pending: AppUsage.shared?.action(.pending)
+                case .userCancelled: AppUsage.shared?.action(.canceled)
                 @unknown default: break
                 }
             } catch {
+                AppUsage.shared?.action(.purchaseFailed)
                 errorMessage = error.localizedDescription
             }
         }
     }
 
     private func restore() {
+        AppUsage.shared?.action(.restore)
         restoring = true
         errorMessage = nil
         Task {

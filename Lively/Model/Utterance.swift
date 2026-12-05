@@ -19,6 +19,9 @@ final class Utterance: Identifiable {
         case failed(String)
     }
 
+    @ObservationIgnored var metricsSession: ConversationMetrics?
+    @ObservationIgnored var countedTranslation = false
+    @ObservationIgnored var submittedAsText = false
     let id = UUID()
     let createdAt = Date()
 

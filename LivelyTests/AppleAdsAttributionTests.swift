@@ -34,7 +34,7 @@ struct AppleAdsAttributionTests {
                                  send: { _ in throw URLError(.badServerResponse) })
     }
 
-    @Test func failedLookupCanRecoverAndOrganicCheckoutOmitsTheReference() async throws {
+    @Test func failedLookupCanRecoverAndOrganicCheckoutKeepsItsInstallReference() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let broker = URL(string: "https://broker.example")!
@@ -45,7 +45,8 @@ struct AppleAdsAttributionTests {
         await relaunched.collect(broker: broker, token: { "fresh" }, send: { _ in
             (Data(#"{"attributed":false}"#.utf8), HTTPURLResponse(url: broker, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         })
-        #expect(AppleAdsAttribution(directory: folder).purchaseOptions.isEmpty)
+        #expect(AppleAdsAttribution(directory: folder).purchaseOptions == client.purchaseOptions)
+        #expect(!client.purchaseOptions.isEmpty)
     }
 }
 #endif

@@ -1,3 +1,5 @@
+import { recordCrash, recordIOSMetrics } from "./ios-metrics";
+import { recordOutcome } from "./broker-health";
 export { StaffExperiments } from "./staff/experiments";
 export { StaffBids } from "./staff/bids";
 export { StaffReports } from "./staff/reports";
@@ -21,26 +23,17 @@ const PUBLIC_PAGES = new Set(["/", "/privacy", "/support", "/terms", "/delete-ac
 
 const privacy = page(
   "Privacy Policy",
-  `<p><strong>Last updated November 28, 2026</strong></p>
-  <p>Cautela Limited, a Hong Kong company, operates Lively. This policy explains how we handle your information when you use Lively and the choices you have. You can translate without creating an account.</p>
+  `<p><strong>Last updated December 4, 2026</strong></p>
+  <p>Cautela Limited, a Hong Kong company, operates Lively. This policy explains how we handle personal information when you use Lively and how you can exercise your privacy choices.</p>
   <h2>Your conversations</h2>
-  <p>With on-device translation, supported speech and text stay on your device. When you choose online translation, our speech and translation providers receive the audio or text needed to translate your conversation. This includes text you select from a photo. The photo itself stays on your device.</p>
-  <p>We do not keep a copy of your conversations on our servers or use them for advertising. Your current conversation stays in the app until you clear it or the session ends. You can stop listening at any time using the microphone button.</p>
-  <h2>Accounts and purchases</h2>
-  <p>If you create an account, we use your email address and sign-in information to recognize you and provide your listening allowance. If you use Apple’s Hide My Email, we receive the address Apple provides. We use your email to operate your account and respond to you.</p>
-  <p>Apple or Google processes your payment for Lively Pro. We receive subscription details, including the plan, purchase dates and a purchase identifier, to provide Pro access and handle renewals and refunds. We do not receive your payment card details.</p>
-  <h2>Usage and advertising</h2>
-  <p>We use information about your installation, network address and usage to apply daily limits and prevent abuse. We keep usage counts for a limited time. We test daily free listening limits by installation or signed-in account and count how often each limit is reached.</p>
-  <p>To understand how often people use Lively, we count app opens, moves to the background and time spent in the foreground. We send daily totals, the app platform and a random installation identifier to our own backend. We retain daily totals by installation for 30 days and show staff aggregate counts. These reports contain no account or conversation data.</p>
-  <p>We use a random installation identifier to show consistent Pro offers. We record which offer you see, where you open it, whether you start checkout, and store-confirmed trials and payments. We compare these results by offer and, when available, by the Apple Ads keyword that led to the download.</p>
-  <p>If you find Lively through an App Store ad, Apple may tell us which campaign and keyword led to your download. We use that information to measure how often those downloads lead to a paid Pro subscription. Lively does not show ads, sell personal information or track you across other companies’ apps and websites.</p>
-  <h2>Service providers</h2>
-  <p>Our service providers include Soniox and DeepSeek for speech and translation, and Cloudflare for hosting. If you choose Mistral, its privacy policy and your account settings apply to the audio and text you send.</p>
-  <p>On iPhone and iPad, Apple Maps receives the places you look up. If you choose to set your language by location, Apple uses your approximate location to identify the country.</p>
-  <p>Read the privacy policies of <a href="https://soniox.com/policies/privacy-policy">Soniox</a>, <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html">DeepSeek</a>, <a href="https://mistral.ai/terms#privacy-policy">Mistral</a>, <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> and <a href="https://www.apple.com/legal/privacy/">Apple</a> for more about their practices.</p>
-  <h2>Your choices and contact information</h2>
-  <p>You can delete your account in Settings → Account → Delete Account or on our <a href="/delete-account">account deletion page</a>. This deletes your email, sign-in information and active sessions. Apple or Google manages your subscription separately.</p>
-  <p>For privacy questions or requests about your information, email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`,
+  <p>We don’t record your conversations or keep copies of them on our servers. You can translate on your device. If you choose an online service, its provider receives the content needed to fulfil your request.</p>
+  <h2>How we use information</h2>
+  <p>We use information to provide, maintain, and improve Lively, respond to requests, and protect the service from abuse. This includes understanding how people find Lively and how well it works. We keep personal information only as long as reasonably needed for these purposes or to meet legal obligations.</p>
+  <h2>Service providers and sharing</h2>
+  <p>We work with service providers to operate Lively, including <a href="https://soniox.com/policies/privacy-policy">Soniox</a>, <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html">DeepSeek</a>, <a href="https://legal.mistral.ai/terms/privacy-policy/">Mistral</a>, <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, and <a href="https://www.apple.com/legal/privacy/">Apple</a>. We may also disclose information when required by law. We don’t sell personal information or track you across other companies’ apps or websites.</p>
+  <h2>Your choices</h2>
+  <p>You can use Lively without an account. If you have an account, you can delete it in Settings → Account → Delete Account or on our <a href="/delete-account">account deletion page</a>.</p>
+  <p>To ask a privacy question or request access to, correction of, or deletion of your personal information, contact Cautela Limited at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`,
 );
 
 const support = page(
@@ -93,6 +86,8 @@ const ROUTES: Record<string, { method: string; handle: (request: Request, env: E
   "/v1/play/notifications": { method: "POST", handle: playNotification },
   "/v1/paywall": { method: "POST", handle: paywall },
   "/v1/allowance": { method: "POST", handle: getAllowance },
+  "/v1/ios-crashes": { method: "POST", handle: recordCrash },
+  "/v1/ios-metrics": { method: "POST", handle: recordIOSMetrics },
   "/v1/app-usage": { method: "POST", handle: recordAppUsage },
   "/v1/translate": { method: "POST", handle: translate },
   "/v1/auth/email/start": { method: "POST", handle: startEmailSignIn },
@@ -109,7 +104,7 @@ const ROUTES: Record<string, { method: string; handle: (request: Request, env: E
 
 // The entry module may only export handlers, so the logic lives in broker.ts.
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     // Move human-facing pages while preserving API calls from installed builds.
     // Redirecting authenticated API requests across hosts can drop their headers.
@@ -137,7 +132,18 @@ export default {
     const route = Object.hasOwn(ROUTES, url.pathname) ? ROUTES[url.pathname] : undefined;
     if (!route) return error(404, "not_found", "No such endpoint.");
     if (request.method !== route.method) return error(405, "method_not_allowed", `Use ${route.method}.`);
-    return route.handle(request, env, Date.now());
+    const now = Date.now();
+    let result: Response | undefined;
+    try {
+      result = await route.handle(request, env, now);
+      return result;
+    } finally {
+      if (ctx) {
+        const sample = result && result.status >= 400 ? result.clone() : result;
+        ctx.waitUntil(recordOutcome(env, request, url.pathname, now, sample)
+          .catch(() => console.error("Broker outcome recording failed")));
+      }
+    }
   },
 
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
@@ -146,6 +152,12 @@ export default {
     await env.DB.prepare("DELETE FROM listening_grants WHERE day < ?").bind(Math.floor(now / DAY_MS) - 1).run();
     await deleteExpiredAuth(env, now);
     await env.DB.prepare("DELETE FROM app_usage_days WHERE day < ?").bind(Math.floor(now / DAY_MS) - 29).run();
+    const cutoff = Math.floor(now / DAY_MS) - 29;
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM ios_crashes WHERE day < ?").bind(cutoff),
+      env.DB.prepare("DELETE FROM ios_action_days WHERE day < ?").bind(cutoff),
+      env.DB.prepare("DELETE FROM broker_outcomes WHERE day < ?").bind(cutoff),
+    ]);
     // Subscription history (subscription_observations, subscription_events) is kept for staff support.
     await resolveAppleAdsKeywords(env);
   },

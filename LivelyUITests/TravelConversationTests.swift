@@ -13,7 +13,9 @@ nonisolated final class TravelConversationTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = [
             "-LivelyDemo", "YES", "-LivelyDemoAutoPlay", "YES", "-LivelyDemoDestination", destination,
-            "-phoneShowsTranscript", "YES", "-firstLanguage", "en", "-secondLanguage", second,
+            // Pass a property-list Boolean so this scripted online flow is independent of saved settings.
+            "-allowsOnlineProcessing", "<true/>", "-phoneShowsTranscript", "YES",
+            "-firstLanguage", "en", "-secondLanguage", second,
             "-AppleLanguages", "(\(locale))", "-chineseScript", "traditional",
         ]
         app.launch()

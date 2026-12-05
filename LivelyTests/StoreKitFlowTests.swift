@@ -38,11 +38,7 @@ final class StoreKitFlowTests {
         for offer in offers {
             session.clearTransactions()
             #if os(iOS)
-            let product = try #require(offer.product)
-            guard case .success(.verified(let transaction)) = try await product.purchase(options: attribution.purchaseOptions) else {
-                Issue.record("StoreKit did not verify the test purchase.")
-                return
-            }
+            let transaction = try await session.buyProduct(identifier: offer.id, options: attribution.purchaseOptions)
             let token = try #require(transaction.appAccountToken)
             #expect(attribution.purchaseOptions == [.appAccountToken(token)])
             #else
