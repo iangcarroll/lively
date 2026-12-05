@@ -9,7 +9,7 @@
 // text (TESTFLIGHT_NOTES), adds it to the group and submits it for beta
 // review, which external groups need. TESTFLIGHT_GROUP names the group; without
 // it, the app's only group with a public link is used.
-import { createSign } from "node:crypto";
+import { call, findApp } from "./app-store-connect.mjs";
 
 const [buildNumber, bundleID = "hk.cautela.lively"] = process.argv.slice(2);
 const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 } = process.env;
@@ -20,38 +20,9 @@ if (!buildNumber || !ASC_KEY_ID || !ASC_ISSUER_ID || !ASC_KEY_P8) {
 const groupName = process.env.TESTFLIGHT_GROUP || "";
 const notes = (process.env.TESTFLIGHT_NOTES || "Bug fixes and improvements.").slice(0, 4000);
 const WAIT_MINUTES = Number(process.env.TESTFLIGHT_WAIT_MINUTES || 40);
-const API = "https://api.appstoreconnect.apple.com";
-
-const base64url = (value) => Buffer.from(value).toString("base64url");
-
-/** Tokens last 20 minutes at most, so each request signs a fresh one. */
-function token() {
-  const now = Math.floor(Date.now() / 1000);
-  const header = { alg: "ES256", kid: ASC_KEY_ID, typ: "JWT" };
-  const claims = { iss: ASC_ISSUER_ID, iat: now, exp: now + 600, aud: "appstoreconnect-v1" };
-  const unsigned = `${base64url(JSON.stringify(header))}.${base64url(JSON.stringify(claims))}`;
-  const signature = createSign("SHA256").update(unsigned).sign({ key: ASC_KEY_P8, dsaEncoding: "ieee-p1363" }).toString("base64url");
-  return `${unsigned}.${signature}`;
-}
-
-async function call(method, path, body, accept = []) {
-  const response = await fetch(`${API}${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${token()}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await response.text();
-  if (!response.ok && !accept.includes(response.status)) {
-    throw new Error(`${method} ${path}: HTTP ${response.status} ${text}`);
-  }
-  return { status: response.status, body: text ? JSON.parse(text) : {} };
-}
-
 const sleep = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
-const apps = await call("GET", `/v1/apps?filter[bundleId]=${encodeURIComponent(bundleID)}`);
-const app = apps.body.data.find((entry) => entry.attributes.bundleId === bundleID);
-if (!app) throw new Error(`No App Store Connect app has the bundle ID ${bundleID}.`);
+const app = await findApp(bundleID);
 
 const groups = (await call("GET", `/v1/betaGroups?filter[app]=${app.id}&limit=200`)).body.data;
 const candidates = groupName

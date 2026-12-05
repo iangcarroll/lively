@@ -25,15 +25,20 @@ if [[ -n "${ASC_KEY_PATH:-}" ]]; then
   AUTH=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "${ASC_KEY_ID:?}" -authenticationKeyIssuerID "${ASC_ISSUER_ID:?}")
 fi
 
+PROJECT_ARGS=(-project "$ROOT/Lively.xcodeproj" -scheme Lively -configuration Release -destination 'generic/platform=iOS')
+VERSION_ARGS=()
+if (( UPLOAD )) && [[ -n "${ASC_KEY_PATH:-}" ]]; then
+  marketing_version="$(xcodebuild "${PROJECT_ARGS[@]}" -showBuildSettings -json | node "$ROOT/Tools/release/testflight-version.mjs")"
+  VERSION_ARGS=("MARKETING_VERSION=$marketing_version")
+  echo "Using iOS marketing version $marketing_version"
+fi
+
 mkdir -p "$OUT"
 # Do not provision a development identity on each ephemeral runner. An ad hoc
 # signature preserves target entitlements for App Store distribution signing.
 echo "Archiving build $BUILD_NUMBER for team $LIVELY_TEAM_ID…"
 xcodebuild archive \
-  -project "$ROOT/Lively.xcodeproj" \
-  -scheme Lively \
-  -configuration Release \
-  -destination 'generic/platform=iOS' \
+  "${PROJECT_ARGS[@]}" "${VERSION_ARGS[@]}" \
   -archivePath "$ARCHIVE" \
   DEVELOPMENT_TEAM="$LIVELY_TEAM_ID" \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
