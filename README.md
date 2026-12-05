@@ -394,7 +394,11 @@ the broker tests and deployment workflow.
 A push to `main` that changes the app (`Lively/`, `LivelyWidgets/`, `Packages/`,
 `Config/` or the Xcode project) runs `.github/workflows/testflight.yml`, which
 archives a Release build on GitHub's `xcode-27` runner and uploads it to
-TestFlight. It signs with an App Store Connect API key (Admin role) held in the
+TestFlight. The upload uses the Xcode project's marketing version as a minimum,
+reuses an editable iOS release, and advances one patch past a submitted or
+approved version. Further uploads use that patch until it, too, goes to review.
+The app and widget receive the same version at archive time. It signs with an
+App Store Connect API key (Admin role) held in the
 repository secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`; Actions › TestFlight ›
 Run workflow uploads without a push. Once Apple has processed the build, the
 workflow adds it to the public tester group (the only group with a public link,

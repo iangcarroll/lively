@@ -19,6 +19,8 @@ on:
       - "Lively.xcodeproj/**"
       - "Tools/release/testflight.sh"
       - "Tools/release/testflight-distribute.mjs"
+      - "Tools/release/testflight-version.mjs"
+      - "Tools/release/app-store-connect.mjs"
       - ".github/workflows/testflight.yml"
   workflow_dispatch:
     inputs:
@@ -45,6 +47,11 @@ jobs:
       build: ${{ steps.number.outputs.build }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test release version selection
+        run: node --test Tools/tests/testflight-version.test.mjs
       # A UTC timestamp, shared with the job that hands the build to testers.
       - name: Choose the build number
         id: number
