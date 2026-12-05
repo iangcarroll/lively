@@ -81,6 +81,32 @@ describe("staff access", () => {
     }
   });
 
+  it("maps only the pinned OTP mailbox and provider to current grants and audits its real subject", async () => {
+    const email = "operator@example.net";
+    const otpProvider = crypto.randomUUID();
+    const otpSubject = crypto.randomUUID();
+    const policy = { ...bindings, STAFF_OTP_IDP_ID: otpProvider, STAFF_OTP_EMAIL: email, STAFF_OTP_ROLE_SUBJECT: analyst };
+    const identity = (mailbox: string, provider = otpProvider) =>
+      context(otpSubject, audience, mailbox, { idp: { id: provider, type: "onetimepin" } });
+    const request = async (path: string, mailbox: string) => new Request(origin + path, {
+      headers: { "Cf-Access-Jwt-Assertion": await sign(otpSubject, { email: mailbox }) },
+    });
+    const audit = vi.spyOn(console, "info");
+    const overview = await request("/overview", email);
+    expect((await staff.fetch(overview, policy, identity(email))).status).toBe(200);
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ operator: otpSubject, outcome: "viewed" }));
+    expect((await staff.fetch(await request("/users", email), policy, identity(email))).status).toBe(403);
+
+    const other = "another@example.net";
+    expect((await staff.fetch(await request("/overview", other), policy, identity(other))).status).toBe(403);
+    expect((await staff.fetch(overview, policy, identity(other))).status).toBe(403);
+    expect((await staff.fetch(overview, policy, identity(email, idp))).status).toBe(403);
+    expect((await staff.fetch(overview, policy, identity(email, crypto.randomUUID()))).status).toBe(403);
+    for (const key of ["STAFF_OTP_IDP_ID", "STAFF_OTP_EMAIL", "STAFF_OTP_ROLE_SUBJECT", "STAFF_ANALYST_IDS"]) {
+      expect((await staff.fetch(overview, { ...policy, [key]: "" }, identity(email))).status).toBe(403);
+    }
+  });
+
   it("denies missing, mismatched and stale staff identities before invoking any report", async () => {
     const reportsCalled = vi.fn(() => { throw Error("Unexpected report access"); });
     const guarded = { ...bindings, REPORTS: { account: reportsCalled, subscriptions: reportsCalled,
