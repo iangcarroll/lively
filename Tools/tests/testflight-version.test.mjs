@@ -16,7 +16,7 @@ test("uploads advance after submission and keep the same train through approval"
 
 test("reuses editable versions and honors the project minimum for new apps", () => {
   assert.equal(uploadVersion("1.0", []), "1.0");
-  for (const state of ["PREPARE_FOR_SUBMISSION", "REJECTED", "DEVELOPER_REJECTED"]) {
+  for (const state of ["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "REJECTED", "DEVELOPER_REJECTED"]) {
     assert.equal(uploadVersion("1.1.0", [version("1.1", state)]), "1.1");
     assert.equal(uploadVersion("1.1", [version("1.0", "READY_FOR_DISTRIBUTION"), version("1.1.1", state)]), "1.1.1");
   }
