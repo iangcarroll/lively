@@ -4,6 +4,9 @@ export interface StaffPolicy {
   STAFF_ACCESS_ISSUER?: string;
   STAFF_ACCESS_AUD?: string;
   STAFF_IDP_ID?: string;
+  STAFF_OTP_IDP_ID?: string;
+  STAFF_OTP_EMAIL?: string;
+  STAFF_OTP_ROLE_SUBJECT?: string;
   STAFF_SUPPORT_IDS?: string;
   STAFF_ANALYST_IDS?: string;
   STAFF_PAYWALL_MANAGER_IDS?: string;
@@ -42,17 +45,23 @@ export async function authorizeStaff(request: Request, policy: StaffPolicy, ctx:
       typeof claims.email !== "string" || !claims.email) return null;
 
   const operator = claims.sub;
-  const access = { support: includes(policy.STAFF_SUPPORT_IDS, operator), analyst: includes(policy.STAFF_ANALYST_IDS, operator),
-    paywallManager: includes(policy.STAFF_PAYWALL_MANAGER_IDS, operator),
-    adsManager: includes(policy.STAFF_ADS_MANAGER_IDS, operator) };
-  if (!access.support && !access.analyst && !access.adsManager && !access.paywallManager) return null;
-
   // Access application JWTs contain only part of the user's identity. Bind
   // the trusted runtime's IdP to the same verified subject.
   const identity = await ctx.access.getIdentity();
-  if (identity?.user_uuid !== operator || identity.email !== claims.email || identity.idp?.id !== policy.STAFF_IDP_ID) return null;
+  if (identity?.user_uuid !== operator || identity.email !== claims.email) return null;
   const now = Math.floor(Date.now() / 1000);
   if (typeof identity.iat !== "number" || !Number.isSafeInteger(identity.iat) ||
       identity.iat > now || now - identity.iat >= maxAge) return null;
+  let roleSubject = operator;
+  if (identity.idp?.id !== policy.STAFF_IDP_ID) {
+    if (!policy.STAFF_OTP_IDP_ID || identity.idp?.id !== policy.STAFF_OTP_IDP_ID ||
+        identity.email !== policy.STAFF_OTP_EMAIL || !policy.STAFF_OTP_ROLE_SUBJECT) return null;
+    // Both logins use the same grants. Keep the authenticated subject in the audit log.
+    roleSubject = policy.STAFF_OTP_ROLE_SUBJECT;
+  }
+  const access = { support: includes(policy.STAFF_SUPPORT_IDS, roleSubject), analyst: includes(policy.STAFF_ANALYST_IDS, roleSubject),
+    paywallManager: includes(policy.STAFF_PAYWALL_MANAGER_IDS, roleSubject),
+    adsManager: includes(policy.STAFF_ADS_MANAGER_IDS, roleSubject) };
+  if (!access.support && !access.analyst && !access.adsManager && !access.paywallManager) return null;
   return { operator, access };
 }

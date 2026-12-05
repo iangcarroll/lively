@@ -109,13 +109,17 @@ jobs:
       - name: Deploy staff console
         env:
           STAFF_ADS_MANAGER_IDS: ${{ secrets.STAFF_ADS_MANAGER_IDS }}
+          STAFF_OTP_IDP_ID: ${{ secrets.STAFF_OTP_IDP_ID }}
+          STAFF_OTP_EMAIL: ${{ secrets.STAFF_OTP_EMAIL }}
+          STAFF_OTP_ROLE_SUBJECT: ${{ secrets.STAFF_OTP_ROLE_SUBJECT }}
         run: |
-          if [[ -z "$STAFF_ADS_MANAGER_IDS" ]]; then
-            npx wrangler deploy --config wrangler.staff.jsonc
-          else
-            secret_file=$(mktemp --suffix=.json)
-            trap 'rm -f "$secret_file"' EXIT
-            jq -cn '{STAFF_ADS_MANAGER_IDS: env.STAFF_ADS_MANAGER_IDS}' > "$secret_file"
-            unset STAFF_ADS_MANAGER_IDS
+          secret_file=$(mktemp --suffix=.json)
+          trap 'rm -f "$secret_file"' EXIT
+          jq -n 'env | {STAFF_ADS_MANAGER_IDS, STAFF_OTP_IDP_ID, STAFF_OTP_EMAIL, STAFF_OTP_ROLE_SUBJECT}
+            | with_entries(select(.value != null and .value != ""))' > "$secret_file"
+          unset STAFF_ADS_MANAGER_IDS STAFF_OTP_IDP_ID STAFF_OTP_EMAIL STAFF_OTP_ROLE_SUBJECT
+          if jq -e 'length > 0' "$secret_file" > /dev/null; then
             npx wrangler deploy --config wrangler.staff.jsonc --secrets-file "$secret_file"
+          else
+            npx wrangler deploy --config wrangler.staff.jsonc
           fi

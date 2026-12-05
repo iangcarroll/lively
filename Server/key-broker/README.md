@@ -775,6 +775,12 @@ user IDs or payment details. Subscription history is kept indefinitely.
    Assign each role separately. The main-branch staff deployment can install
    `STAFF_ADS_MANAGER_IDS` from the same-named Actions secret. The Apple
    credential stays on the broker.
+   For a second login by email, add One-time PIN to this application's providers.
+   Attach a separate Allow policy that includes the One-time PIN login method and
+   requires the exact mailbox. Set the Actions secrets `STAFF_OTP_IDP_ID` (the
+   PIN provider ID), `STAFF_OTP_EMAIL` (that mailbox), and
+   `STAFF_OTP_ROLE_SUBJECT` (the existing staff user's Access UUID). Both logins
+   use that user's current role grants. Audit entries identify the actual login.
 5. Check each role with its own staff identity. Confirm an unassigned identity,
    a missing assertion and a different identity provider are denied. Remove a staff
    UUID to revoke its role. Access sessions can also be revoked in Zero Trust.
@@ -784,7 +790,7 @@ Before serving a screen or stylesheet, the Worker validates the
 rotating keys. It checks the issuer, application audience, token type, issue
 time, validity window, and local role for the signed subject. The runtime
 Access identity must independently match the subject and email and confirm
-the pinned IdP and an identity age under four hours.
+an allowed IdP and an identity age under four hours. The PIN provider also requires the configured mailbox.
 Missing claims, an unavailable signing key, or a request that bypasses Access
 deny the read before the report service is called. Lookups use same-origin
 POST bodies. Worker responses disable caching and scripts. Successful reads,
