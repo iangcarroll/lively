@@ -245,18 +245,22 @@ final class AppUsage {
         var deferred: Set<String> = []
         while let store = try? read(), let key = store.dirtyProduct?.subtracting(deferred).sorted().first,
               let row = store.product?[key], let id = productID() {
-            let status = try await upload(row, path: "v1/ios-metrics", header: "Lively-Paywall-ID", id: id)
+            var status = try await upload(row, path: "v1/ios-metrics", header: "Lively-Paywall-ID", id: id)
             if status == 400 {
                 // A broker from before speech causes rejects the whole batch on an unknown key.
                 // Deliver the counters it understands and retain the original row for replay.
                 var compatible = row
                 compatible.counts = row.counts.filter { Action(rawValue: $0.key) != nil || $0.key == SpeechFailureCause.unspecified.rawValue }
                 if compatible.counts.count < row.counts.count {
-                    if !compatible.counts.isEmpty {
-                        _ = try await upload(compatible, path: "v1/ios-metrics", header: "Lively-Paywall-ID", id: id)
+                    if compatible.counts.isEmpty {
+                        deferred.insert(key)
+                        continue
                     }
-                    deferred.insert(key)
-                    continue
+                    status = try await upload(compatible, path: "v1/ios-metrics", header: "Lively-Paywall-ID", id: id)
+                    if status == 204 {
+                        deferred.insert(key)
+                        continue
+                    }
                 }
             }
             guard isFinal(status) else { return }
