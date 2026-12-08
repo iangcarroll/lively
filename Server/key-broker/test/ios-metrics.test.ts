@@ -136,8 +136,12 @@ it("enriches a legacy crash on replay, retaining one report and only validated d
   const id = crypto.randomUUID(), frame = crypto.randomUUID() + "+42";
   const crash = { id: "b".repeat(64), day: today, build, signal: 9, exception: 10, frames: [frame] };
   const details = { termination: "FRONTBOARD 0x8badf00d", osBuild: "24A5430a", exceptionCode: "0x0", stack: [frame] };
-  for (const body of [crash, { ...crash, details: { ...details, termination: "private text" } },
-    { ...crash, details }, crash, { ...crash, details }]) {
+  expect((await post("ios-crashes", crash, id, "Lively-Usage-ID")).status).toBe(204);
+  const partial = { ...crash, details: { ...details, termination: "private text", stack: [frame, "private text"] } };
+  expect((await post("ios-crashes", partial, id, "Lively-Usage-ID")).status).toBe(204);
+  const initial = await insights(env.DB, now, defaultFilter);
+  expect(initial.crashes).toMatchObject([{ reports: 1, termination: null, os_build: details.osBuild, stack: frame }]);
+  for (const body of [{ ...crash, details }, crash, partial]) {
     expect((await post("ios-crashes", body, id, "Lively-Usage-ID")).status).toBe(204);
   }
   const result = await insights(env.DB, now, defaultFilter);
