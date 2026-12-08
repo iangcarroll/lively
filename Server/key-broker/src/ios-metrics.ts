@@ -114,14 +114,17 @@ function frames(value: unknown, max: number): value is string[] {
   return Array.isArray(value) && value.length <= max && value.every(v => typeof v === "string" && binaryFrame.test(v));
 }
 
-interface CrashDetails { termination?: string; exceptionCode?: string; osBuild?: string; stack: string[] }
-function validDetails(value: unknown): value is CrashDetails {
-  if (!value || typeof value !== "object" || !("stack" in value) || !frames(value.stack, 24)) return false;
-  const optional = (v: unknown, pattern: RegExp) => v === undefined || (typeof v === "string" && pattern.test(v));
+function readCrashDetails(value: unknown) {
+  if (!value || typeof value !== "object") return null;
   const d = value as Record<string, unknown>;
-  return optional(d.termination, /^[A-Z][A-Z0-9_]{0,31} 0x[0-9a-f]{1,16}$/)
-    && optional(d.exceptionCode, /^0x[0-9a-f]{1,16}$/)
-    && optional(d.osBuild, /^\d{2,3}[A-Z]\d{1,6}[a-z]?$/);
+  const field = (v: unknown, pattern: RegExp) => typeof v === "string" && pattern.test(v) ? v : null;
+  const termination = field(d.termination, /^[A-Z][A-Z0-9_]{0,31} 0x[0-9a-f]{1,16}$/);
+  const exceptionCode = field(d.exceptionCode, /^0x[0-9a-f]{1,16}$/);
+  const osBuild = field(d.osBuild, /^\d{2,3}[A-Z]\d{1,6}[a-z]?$/);
+  const stack = Array.isArray(d.stack)
+    ? d.stack.filter(v => typeof v === "string" && binaryFrame.test(v)).slice(0, 24).join(" ")
+    : "";
+  return termination || exceptionCode || osBuild || stack ? { termination, exceptionCode, osBuild, stack } : null;
 }
 
 export async function recordCrash(request: Request, env: Env, now: number): Promise<Response> {
@@ -164,11 +167,16 @@ export async function recordCrash(request: Request, env: Env, now: number): Prom
     const report = env.DB.prepare("INSERT INTO ios_crashes VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING")
       .bind(b.day, install, b.id, b.build, b.signal, b.exception, b.frames.join(" "));
     // An older client may already have sent this report. Enrich it atomically on replay.
-    const details = "details" in b ? b.details : undefined;
-    if (validDetails(details)) {
+    const details = readCrashDetails("details" in b ? b.details : null);
+    if (details) {
       await env.DB.batch([report, env.DB.prepare(`INSERT INTO ios_crash_details
-        (install_hash, report, termination, exception_code, os_build, stack) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING`)
-        .bind(install, b.id, details.termination ?? null, details.exceptionCode ?? null, details.osBuild ?? null, details.stack.join(" "))]);
+        (install_hash, report, termination, exception_code, os_build, stack) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(install_hash, report) DO UPDATE SET
+          termination=coalesce(termination, excluded.termination),
+          exception_code=coalesce(exception_code, excluded.exception_code),
+          os_build=coalesce(os_build, excluded.os_build),
+          stack=CASE WHEN stack='' THEN excluded.stack ELSE stack END`)
+        .bind(install, b.id, details.termination, details.exceptionCode, details.osBuild, details.stack)]);
     } else {
       await report.run();
     }
