@@ -225,23 +225,41 @@ final class AppUsage {
         Task { await sync() }
     }
 
-    private func upload<T: Encodable>(_ value: T, path: String, header: String, id: UUID) async throws -> Bool {
+    private func upload<T: Encodable>(_ value: T, path: String, header: String, id: UUID) async throws -> Int {
         var request = URLRequest(url: broker.appending(path: path))
         request.httpMethod = "POST"
         request.timeoutInterval = 10
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(id.uuidString, forHTTPHeaderField: header)
         request.httpBody = try JSONEncoder().encode(value)
-        let status = try await send(request)
+        return try await send(request)
+    }
+
+    private func isFinal(_ status: Int) -> Bool {
         // A permanently invalid item must not block the rest of the local queue.
         // Leave rate limits, outages, and endpoint rollout failures pending.
         return status == 204 || status == 400 || status == 413 || status == 422
     }
 
     private func syncProduct() async throws {
-        while let store = try? read(), let key = store.dirtyProduct?.sorted().first,
+        var deferred: Set<String> = []
+        while let store = try? read(), let key = store.dirtyProduct?.subtracting(deferred).sorted().first,
               let row = store.product?[key], let id = productID() {
-            guard try await upload(row, path: "v1/ios-metrics", header: "Lively-Paywall-ID", id: id) else { return }
+            let status = try await upload(row, path: "v1/ios-metrics", header: "Lively-Paywall-ID", id: id)
+            if status == 400 {
+                // A broker from before speech causes rejects the whole batch on an unknown key.
+                // Deliver the counters it understands and retain the original row for replay.
+                var compatible = row
+                compatible.counts = row.counts.filter { Action(rawValue: $0.key) != nil || $0.key == SpeechFailureCause.unspecified.rawValue }
+                if compatible.counts.count < row.counts.count {
+                    if !compatible.counts.isEmpty {
+                        _ = try await upload(compatible, path: "v1/ios-metrics", header: "Lively-Paywall-ID", id: id)
+                    }
+                    deferred.insert(key)
+                    continue
+                }
+            }
+            guard isFinal(status) else { return }
             var latest = try read()
             if latest.product?[key] == row { latest.dirtyProduct?.remove(key) }
             try save(latest)
@@ -250,7 +268,8 @@ final class AppUsage {
 
     private func syncCrashes() async throws {
         while let store = try? read(), let crash = store.crashes?.values.first {
-            guard try await upload(crash, path: "v1/ios-crashes", header: "Lively-Usage-ID", id: store.id) else { return }
+            let status = try await upload(crash, path: "v1/ios-crashes", header: "Lively-Usage-ID", id: store.id)
+            guard isFinal(status) else { return }
             var latest = try read()
             if latest.crashes?[crash.id] == crash { latest.crashes?.removeValue(forKey: crash.id) }
             try save(latest)

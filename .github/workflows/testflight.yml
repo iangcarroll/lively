@@ -76,6 +76,7 @@ jobs:
           trap 'rm -f "$ASC_KEY_PATH"' EXIT
           Tools/release/testflight.sh
       - name: Preserve release symbols
+        id: symbols
         if: always() && steps.number.outputs.build != ''
         env:
           BUILD: ${{ steps.number.outputs.build }}
@@ -83,9 +84,10 @@ jobs:
           archive="$RUNNER_TEMP/release/Lively-$BUILD.xcarchive"
           if [[ -d "$archive/dSYMs" ]]; then
             ditto -c -k --keepParent "$archive/dSYMs" "$RUNNER_TEMP/Lively-$BUILD-dSYMs.zip"
+            echo "archived=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Upload release symbols
-        if: success()
+        if: success() || (always() && steps.symbols.outputs.archived == 'true')
         uses: actions/upload-artifact@v4
         with:
           name: Lively-${{ steps.number.outputs.build }}-dSYMs
