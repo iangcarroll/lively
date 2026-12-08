@@ -17,7 +17,8 @@ struct LanguagePair {
 }
 enum ChineseScript { case simplified, traditional }
 enum SpeechEvent { case replaceText(String, Language?), turnStarted, turnEnded }
-enum SpeechEngineStatus: Equatable { case idle, connecting, live, failed(String) }
+enum SpeechFailureCause { case onDevice }
+enum SpeechEngineStatus: Equatable { case idle, connecting, live, failed(String, SpeechFailureCause) }
 protocol SpeechEngine: AnyObject {
     var onEvent: (SpeechEvent) -> Void { get set }
     var onStatus: (SpeechEngineStatus) -> Void { get set }
@@ -166,7 +167,7 @@ extension OfflineSpeechEngine {
         missing.onStatus = { missingStatuses.append($0) }
         missing.start()
         await until { missingStatuses.contains { if case .failed = $0 { true } else { false } } }
-        if case .failed(let message) = missingStatuses.last {
+        if case .failed(let message, .onDevice) = missingStatuses.last {
             require(message.contains("Offline Languages") && message.contains("online"), "missing assets lacked download instructions")
         } else { require(false, "asset failure was overwritten by idle") }
         require(Hooks.analyzers.isEmpty && !missing.testIsRunning, "missing assets started an analyzer")

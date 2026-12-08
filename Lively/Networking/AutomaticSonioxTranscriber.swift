@@ -166,10 +166,10 @@ final class AutomaticSonioxTranscriber: SpeechEngine, SocketDialect {
     /// Soniox rejects expired and reused temporary keys with 401, so a
     /// rejected broker key means fetching a new one and reconnecting.
     func keyRejected() -> SocketSignal {
-        guard case .broker = config.credential else { return .fail(rejectedKeyMessage) }
+        guard case .broker = config.credential else { return .fail(rejectedKeyMessage, .authentication) }
         rejectedTemporaryKeys += 1
         guard rejectedTemporaryKeys < 3 else {
-            return .fail(String(localized: "Soniox is rejecting Lively's temporary keys. Try again in a few minutes."))
+            return .fail(String(localized: "Soniox is rejecting Lively's temporary keys. Try again in a few minutes."), .authentication)
         }
         return .retry(String(localized: "Temporary key rejected"))
     }
@@ -196,8 +196,8 @@ final class AutomaticSonioxTranscriber: SpeechEngine, SocketDialect {
             if json["error_type"] as? String == "temp_api_key_session_expired" { return .retry(text) }
             switch code {
             case 401, 403: return keyRejected()
-            case 402: return .fail(String(localized: "Your Soniox balance or budget is used up."))
-            case 400: return .fail(String(localized: "Soniox rejected the request: \(text)"))
+            case 402: return .fail(String(localized: "Your Soniox balance or budget is used up."), .providerBudget)
+            case 400: return .fail(String(localized: "Soniox rejected the request: \(text)"), .providerRequest)
             // Too many sessions or requests: back off for longer.
             case 429: return .retry(text, throttled: true)
             // 408, 413 (session too long), 5xx: start a fresh session.

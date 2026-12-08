@@ -2,9 +2,12 @@
 // model/settings/speaker code is inserted verbatim at the markers below.
 import Foundation
 
+final class ConversationMetrics {}
+
 final class TestDefaults {
     static let standard = TestDefaults()
     var values: [String: Any] = [:]
+    func object(forKey key: String) -> Any? { values[key] }
     func string(forKey key: String) -> String? { values[key] as? String }
     func integer(forKey key: String) -> Int { values[key] as? Int ?? 0 }
     func bool(forKey key: String) -> Bool { values[key] as? Bool ?? false }
@@ -30,7 +33,7 @@ enum Keychain {
     static func read(account: String) -> String? { nil }
     static func write(_ value: String?, account: String) {}
 }
-enum SocketSetupError: Error { case fail(String) }
+enum SocketSetupError: Error { case fail(String, Int = 0) }
 final class SonioxKeyProvider {
     struct Key { let value: String; let websocketURL: URL }
     static var shared: SonioxKeyProvider?

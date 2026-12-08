@@ -35,7 +35,7 @@ final class AppUsage {
     enum Action: String {
         case open, onboarding, settings, languages, address, typed, mic, listening
         case turnOnline, turnOffline, turnTyped, exchange, firstReply, firstReplyMs, firstAttemptReply, firstAttemptExchange
-        case reconnect, recovered, fallback, micDenied, micFailed, credentials, speechFailed, translationFailed
+        case reconnect, recovered, fallback, micDenied, micFailed, credentials, translationFailed
         case paywallSettings, paywallLimit, offers, unavailable, checkout, canceled, pending, purchaseFailed, restore
     }
 
@@ -61,6 +61,7 @@ final class AppUsage {
         var product: [String: ProductDay]?
         var dirtyProduct: Set<String>?
         var crashes: [String: CrashSummary]?
+        var importedCrashHistory: Bool?
     }
 
     private struct Batch: Encodable {
@@ -167,16 +168,20 @@ final class AppUsage {
     }
 
     func action(_ action: Action, amount: Int = 1, mode: Mode = .app) {
-        _ = recordAction(action, amount: amount, mode: mode)
+        _ = recordAction(action.rawValue, amount: amount, mode: mode)
+    }
+
+    func speechStopped(_ cause: SpeechFailureCause, mode: Mode) {
+        _ = recordAction(cause.rawValue, amount: 1, mode: mode)
     }
 
     func beginConversation(mode: Mode) -> Bool {
-        recordAction(.mic, amount: 1, mode: mode)
+        recordAction(Action.mic.rawValue, amount: 1, mode: mode)
     }
 
-    private func recordAction(_ action: Action, amount: Int, mode: Mode) -> Bool {
+    private func recordAction(_ action: String, amount: Int, mode: Mode) -> Bool {
         guard let build = productBuild, var store = try? read() else { return false }
-        let firstAttempt = action == .mic && store.attemptedConversation != true
+        let firstAttempt = action == Action.mic.rawValue && store.attemptedConversation != true
         if firstAttempt { store.attemptedConversation = true }
         let today = Int(now().timeIntervalSince1970 / 86_400)
         let key = "\(today):\(build):\(mode.rawValue)"
@@ -187,8 +192,8 @@ final class AppUsage {
         store.onboarded = onboarded
         var rows = store.product ?? [:]
         var row = rows[key] ?? ProductDay(day: today, build: build, mode: mode.rawValue, cohort: cohort, onboarded: onboarded)
-        let limit = action == .firstReplyMs ? 86_400_000 : 100_000
-        row.counts[action.rawValue] = min(limit, row.counts[action.rawValue, default: 0] + amount)
+        let limit = action == Action.firstReplyMs.rawValue ? 86_400_000 : 100_000
+        row.counts[action] = min(limit, row.counts[action, default: 0] + amount)
         rows = rows.filter { (today - 29...today).contains($0.value.day) }
         rows[key] = row
         store.product = rows
@@ -206,14 +211,17 @@ final class AppUsage {
 
     var receivesDiagnostics: Bool { productBuild != nil }
 
-    func enqueueCrashes(_ summaries: [CrashSummary]) {
-        guard productBuild != nil, !summaries.isEmpty, var store = try? read() else { return }
+    var needsCrashHistory: Bool { (try? read().importedCrashHistory) != true }
+
+    func enqueueCrashes(_ summaries: [CrashSummary], importedHistory: Bool = false) {
+        guard productBuild != nil, importedHistory || !summaries.isEmpty, var store = try? read() else { return }
         var pending = store.crashes ?? [:]
         let today = Int(now().timeIntervalSince1970 / 86_400)
         pending = pending.filter { $0.value.day >= today - 29 }
         for crash in summaries where crash.day >= today - 29 { pending[crash.id] = crash }
         store.crashes = pending
-        try? save(store)
+        if importedHistory { store.importedCrashHistory = true }
+        do { try save(store) } catch { return }
         Task { await sync() }
     }
 
@@ -244,7 +252,7 @@ final class AppUsage {
         while let store = try? read(), let crash = store.crashes?.values.first {
             guard try await upload(crash, path: "v1/ios-crashes", header: "Lively-Usage-ID", id: store.id) else { return }
             var latest = try read()
-            latest.crashes?.removeValue(forKey: crash.id)
+            if latest.crashes?[crash.id] == crash { latest.crashes?.removeValue(forKey: crash.id) }
             try save(latest)
         }
     }

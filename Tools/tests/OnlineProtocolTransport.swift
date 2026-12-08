@@ -3,6 +3,7 @@ import Foundation
 // The protocol integration feeds explicit provider frames into the real parser.
 // This boundary never opens a socket, requests a key, or captures microphone audio.
 // ResilientSocket has a separate loopback WebSocket lifecycle regression.
+struct Pro { static let shared = Pro(); let isPro = false }
 protocol SocketDialect: AnyObject {}
 
 struct SocketStream {
@@ -13,7 +14,7 @@ struct SocketStream {
 enum SocketSignal {
     case none, ready, boundary
     case retry(String, throttled: Bool = false)
-    case fail(String)
+    case fail(String, SpeechFailureCause = .unspecified)
 }
 
 final class ResilientSocket {

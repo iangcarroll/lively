@@ -70,6 +70,10 @@ interface Crash {
   signal: number;
   exception: number;
   frames: string;
+  termination: string | null;
+  exception_code: string | null;
+  os_build: string | null;
+  stack: string | null;
   reports: number;
   installs: number;
   lastDay: number;
@@ -141,8 +145,9 @@ export async function insights(db: D1Database, now: number, filter: InsightFilte
       .bind(start, end),
     db
       .prepare(
-        `SELECT build,signal,exception,frames,count(*) reports,count(DISTINCT install_hash) installs,max(day) lastDay
-      FROM ios_crashes WHERE day BETWEEN ? AND ? GROUP BY build,signal,exception,frames
+        `SELECT build,signal,exception,frames,termination,exception_code,os_build,stack,count(*) reports,count(DISTINCT install_hash) installs,max(day) lastDay
+      FROM ios_crashes LEFT JOIN ios_crash_details USING(install_hash,report) WHERE day BETWEEN ? AND ?
+      GROUP BY build,signal,exception,frames,termination,exception_code,os_build,stack
       ORDER BY reports DESC,lastDay DESC LIMIT 50`,
       )
       .bind(start, end),

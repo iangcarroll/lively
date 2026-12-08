@@ -109,7 +109,7 @@ final class RealtimeTranscriber: SpeechEngine, SocketDialect {
             let code = "\(error?["code"] ?? "")"
             if code.contains("401") || message.localizedCaseInsensitiveContains("api key")
                 || message.localizedCaseInsensitiveContains("unauthorized") {
-                return .fail(rejectedKeyMessage)
+                return .fail(rejectedKeyMessage, .authentication)
             }
             return .retry(message)
         default:

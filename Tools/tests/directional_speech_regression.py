@@ -31,10 +31,7 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     settings = (root / "Lively/Model/AppSettings.swift").read_text()
-    if settings.count("UserDefaults.standard") != 1 or settings.count("private init()") != 1:
-        raise RuntimeError("Update AppSettings test dependency/visibility substitutions")
-    # Isolate storage and expose its constructor to test persistence reloads.
-    settings = settings.replace("UserDefaults.standard", "TestDefaults.standard").replace("private init()", "init()")
+    settings = settings.replace("UserDefaults", "TestDefaults")
     language = (root / "Lively/Model/Language.swift").read_text()
     speaker = (root / "Lively/Networking/SonioxSpeaker.swift").read_text()
     store = (root / "Lively/Model/ConversationStore.swift").read_text()

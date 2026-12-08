@@ -148,9 +148,11 @@ struct ProductMetricsTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let broker = URL(string: "https://report.example")!
         let day = Int(Date.now.timeIntervalSince1970 / 86_400)
-        let crash = CrashSummary(id: UUID().uuidString, day: day, build: "12", signal: 11, exception: 1, frames: [])
+        let crash = CrashSummary(id: UUID().uuidString, day: day, build: "12", signal: 11, exception: 1, frames: [],
+                                 details: .init(reason: "Namespace SIGNAL, Code 9", code: 0, osVersion: "", stack: []))
         let offline = AppUsage(directory: folder, broker: broker, productBuild: "12") { _ in 503 }
-        offline.enqueueCrashes([crash, crash])
+        offline.enqueueCrashes([crash, crash], importedHistory: true)
+        #expect(!offline.needsCrashHistory)
         await offline.sync()
         var sent: [CrashSummary] = []
         let upgraded = AppUsage(directory: folder, broker: broker, productBuild: "13") { request in
@@ -162,6 +164,7 @@ struct ProductMetricsTests {
         await upgraded.sync()
         await upgraded.sync()
         #expect(sent == [crash])
+        #expect(!upgraded.needsCrashHistory)
     }
 
     @Test func clockCorrectionAndRejectedItemsDoNotBlockLaterUploads() async throws {
@@ -200,12 +203,23 @@ struct ProductMetricsTests {
         #expect(crashIDs.sorted() == ["old", "valid"])
     }
 
+    @Test func crashDetailsKeepSystemCodesAndDiscardDescriptions() {
+        let details = CrashSummary.Details(reason: "Namespace FRONTBOARD, Code 0x8BADF00D, private description",
+                                           code: 9, osVersion: "iPhone OS 27.0 (24A5430a)", stack: [])
+        #expect(details.termination == "FRONTBOARD 0x8badf00d")
+        #expect(details.exceptionCode == "0x9" && details.osBuild == "24A5430a")
+        #expect(CrashSummary.Details(reason: "private text", code: nil, osVersion: "", stack: []).termination == nil)
+    }
+
     @Test func crashFramesContainOnlyAttributedAppOffsets() throws {
         let uuid = UUID().uuidString
         let app: [String:Any] = ["binaryName":"Lively","binaryUUID":uuid,"offsetIntoBinaryTextSegment":258,"address":987]
-        let os: [String:Any] = ["binaryName":"libsystem","subFrames":[app]]
+        let system = UUID().uuidString
+        let os: [String:Any] = ["binaryName":"libsystem","binaryUUID":system,"offsetIntoBinaryTextSegment":4,"subFrames":[app]]
         let tree: [String:Any] = ["callStacks":[["threadAttributed":false,"callStackRootFrames":[app]],
                                                ["threadAttributed":true,"callStackRootFrames":[os]]]]
-        #expect(CrashSummary.appFrames(try JSONSerialization.data(withJSONObject:tree)) == [uuid.lowercased()+"+102"])
+        let frames = CrashSummary.attributedFrames(try JSONSerialization.data(withJSONObject:tree))
+        #expect(frames.app == [uuid.lowercased()+"+102"])
+        #expect(frames.stack == [system.lowercased()+"+4"] + frames.app)
     }
 }

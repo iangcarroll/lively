@@ -134,7 +134,7 @@ export function insightPanels(data: Insights, now: number) {
             ["Build", "Diagnostic signature", "Reports", "Affected installs", "Latest report day UTC"],
             data.crashes.map((x) => [
               escape(x.build),
-              `Signal ${x.signal} · Exception ${x.exception}<details><summary>Lively frames</summary><code>${x.frames ? escape(x.frames).split(" ").join("<br>") : "No app frame supplied"}</code></details>`,
+              `Signal ${x.signal} · Exception ${x.exception}${x.exception_code ? " (" + escape(x.exception_code) + ")" : ""}${x.termination ? "<br>" + escape(x.termination) : ""}${x.os_build ? "<br>OS build " + escape(x.os_build) : ""}<details><summary>Lively frames</summary><code>${x.frames ? escape(x.frames).split(" ").join("<br>") : "No app frame supplied"}</code></details>${x.stack ? `<details><summary>Attributed thread</summary><code>${escape(x.stack).split(" ").join("<br>")}</code></details>` : ""}`,
               number(x.reports),
               number(x.installs),
               date(x.lastDay * 86400000).slice(0, 10),
