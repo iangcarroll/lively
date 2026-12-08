@@ -148,6 +148,35 @@ struct ProductMetricsTests {
         #expect(replayed.map(\.counts) == [["settings": 1, "speechFreeLimit": 1], ["speechOnDevice": 1]])
     }
 
+    @Test(arguments: [400, 413, 422, 429, 503])
+    func rejectedCompatibleCountersHonorBrokerStatus(_ status: Int) async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let broker = URL(string: "https://report.example")!, install = UUID()
+        var attempted: [String] = []
+        let old = AppUsage(directory: folder, broker: broker, productBuild: "12", productID: { install }) { request in
+            let row = try JSONDecoder().decode(AppUsage.ProductDay.self, from: #require(request.httpBody))
+            attempted.append(row.mode)
+            if row.counts["speechFreeLimit"] != nil { return 400 }
+            return row.mode == "app" ? status : 204
+        }
+        old.action(.settings)
+        old.speechStopped(.freeLimit, mode: .app)
+        old.action(.turnOnline, mode: .online)
+        await old.sync()
+        let retry = status == 429 || status == 503
+        #expect(attempted == (retry ? ["app", "app"] : ["app", "app", "online"]))
+
+        var recovered: [String] = []
+        let next = AppUsage(directory: folder, broker: broker, productBuild: "12", productID: { install }) { request in
+            let row = try JSONDecoder().decode(AppUsage.ProductDay.self, from: #require(request.httpBody))
+            recovered.append(row.mode)
+            return 204
+        }
+        await next.sync()
+        #expect(recovered == (retry ? ["app", "online"] : []))
+    }
+
     @Test func lateFinalTranslationCountsOnceAcrossRepeatedSpeechUpdates() throws {
         let store = ConversationStore()
         var segment = SpeechSegment(id: 1, source: "Hello", translation: "", stableTranslation: "",
