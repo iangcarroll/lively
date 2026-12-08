@@ -108,6 +108,17 @@ it("projects offline replays, upgrades, mature retention and signed purchase out
   expect(activationPanels(result, now)).toContain("1.2 s");
 });
 
+it("charts returning translators even if no installation joined in the reporting window", async () => {
+  const id = crypto.randomUUID();
+  await metrics(id, first, { open: 1 });
+  await metrics(id, today, { firstReply: 3 });
+  const result = await insights(env.DB, now, { days: 7, source: "all" });
+  expect(result.cohort.installs).toBe(0);
+  expect(result.dailyTranslations.at(-1)?.count).toBe(1);
+  expect(activationPanels(result, now)).toContain('aria-label="Installs completing a speech translation by UTC day.');
+  expect(reliabilityPanels(result, now)).toContain('class="partial-zero"');
+});
+
 it("deduplicates diagnostics by installation and report while grouping symbolication frames across installs", async () => {
   const id = crypto.randomUUID(),
     crash = {

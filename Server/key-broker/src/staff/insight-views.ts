@@ -23,6 +23,9 @@ export function activationPanels(data: Insights, now: number) {
   const { cohort: c, filter: f } = data;
   const cohort = (rows: [string, number][]) => `<ol class="milestones">${rows.map(([name, n]) =>
     `<li><div><span>${name}</span><b>${number(n)}</b><small>${rate(n,c.installs)}</small></div><meter min="0" max="${Math.max(1,c.installs)}" value="${n}" aria-label="${name}">${n}</meter></li>`).join("")}</ol>`;
+  const translations = `<h3>Installs completing a speech translation by day</h3>
+    <p class="sub">Includes returning installations in this acquisition group. Today is partial.</p>
+    ${trend(data.dailyTranslations ?? [], "Installs completing a speech translation", "line", date(now).slice(0,10))}`;
   const start = date(now - (f.days - 1) * 86400000).slice(0, 10);
   return `    <section id="activation" class="panel"><div class="heading"><h2>iOS acquisition and activation</h2><span>${start} – ${date(now).slice(0, 10)} UTC</span></div>
     <form class="insight-filters" action="/overview#reports" method="get"><input type="hidden" name="view" value="activation"><label>Reporting window <select name="days">${[7, 14, 30].map((d) => option(String(d), d + " days", String(f.days))).join("")}</select></label>
@@ -45,9 +48,7 @@ export function activationPanels(data: Insights, now: number) {
       ["Store-verified trial", c.trial],
       ["Store-verified first payment", c.paid],
     ])}</div></div>
-    <h3>Installs completing a speech translation by day</h3>
-    <p class="sub">Includes returning installations in this acquisition group. Today is partial.</p>
-    ${trend(data.dailyTranslations ?? [], "Installs completing a speech translation", "line", date(now).slice(0,10))}
+    ${translations}
     <details><summary>First listening attempt</summary>${table(
       ["Outcome", "Installs", "Of installs that requested listening"],
       [
@@ -63,7 +64,7 @@ export function activationPanels(data: Insights, now: number) {
       ],
     )}
     <small>Return rates include only completed follow-up days. Trial and payment counts use signed production transactions linked to the installation.</small></details>`
-        : '<p class="empty">No instrumented iOS installs in this cohort.</p>'
+        : `<p class="empty">No instrumented iOS installs in this cohort.</p>${data.dailyTranslations?.some(d => d.count > 0) ? translations : ""}`
     }</section>
     <section id="conversations" class="panel"><h2>Conversation quality by iOS build</h2><p class="sub">All activity in the selected window and acquisition group, including returning installations.</p>
     ${
