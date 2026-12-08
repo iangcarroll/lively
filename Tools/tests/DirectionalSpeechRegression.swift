@@ -173,7 +173,7 @@ final class ConversationStore {
     static func drain() async { for _ in 0..<100 { await Task.yield() } }
     static func main() async throws {
         // Persistence is tested against the full production AppSettings source.
-        TestDefaults.standard.values = ["conversationMode": "pair"]
+        TestDefaults.standard.values = ["conversationMode": "pair", "allowsOnlineProcessing": true]
         let settings = AppSettings()
         check(settings.speechSource == .original, "original speech source is not the default")
         settings.speechSource = .downloaded
@@ -203,7 +203,7 @@ final class ConversationStore {
         check(changedPair.offlineSpokenLanguage == .english, "invalid offline speaker escaped current pair")
         changedPair.offlineSpokenLanguage = Language("fr")
         check(AppSettings().offlineSpokenLanguage == Language("fr"), "new offline speaker did not persist")
-        TestDefaults.standard.values = ["conversationMode": "pair"]
+        TestDefaults.standard.values = ["conversationMode": "pair", "allowsOnlineProcessing": true]
         check(settings.speechListenerLanguage == .english, "default listener is not first language")
         settings.speechListenerLanguage = .chinese
         check(TestDefaults.standard.string(forKey: "speechListenerLanguage") == "zh", "listener not persisted")
