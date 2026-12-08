@@ -88,7 +88,11 @@ export default {
         "/subscriptions": "subscriptions", "/bids": "bids", "/paywalls": "paywalls" };
       const section = edit ? "bids" : detail ? "subscriptions" : Object.hasOwn(paths, url.pathname) ? paths[url.pathname] : undefined;
       const filter = url.pathname === "/subscriptions" ? subscriptionFilter(url.search) : null;
-      const insights = section === "overview" ? insightFilter(url.searchParams) : null;
+      const params = new URLSearchParams(url.searchParams);
+      const view = params.get("view") ?? (params.has("source") || params.has("days") ? "activation" : "activity");
+      if (section === "overview" && (params.getAll("view").length > 1 || !["activity", "activation", "acquisition", "reliability"].includes(view))) return response("Unknown report.", 400);
+      params.delete("view");
+      const insights = section === "overview" ? insightFilter(params) : null;
       if (url.search && !insights && !(url.pathname === "/bids" && /^\?campaign=[1-9]\d*$/.test(url.search)) && !filter) return response("Use the search form.", 400);
       if (url.pathname === "/console.css" && request.method === "GET") return response(styles, 200, "text/css");
       if (!section) return response("Not found", 404);
@@ -150,7 +154,7 @@ export default {
       let html: string;
       let outcome = "viewed";
       if (request.method === "GET") {
-        if (section === "overview") html = overviewPage(access, await env.REPORTS.overview(insights ?? undefined));
+        if (section === "overview") html = overviewPage(access, await env.REPORTS.overview(insights ?? undefined), view);
         else if (section === "users") html = accountPage(access);
         else if (detail) {
           action = "subscription_detail";

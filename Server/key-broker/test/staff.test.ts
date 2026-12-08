@@ -370,6 +370,7 @@ describe("staff reports through the console", () => {
       .bind(crypto.randomUUID(), today).run();
     const overview = await reports.overview();
     expect(overview).toMatchObject({ accounts: timestamps.length, grants: 2, stores: [{ store: "play", count: 1 }] });
+    expect(overview.activeSubscriptions).toBe(0);
     expect(overview.days.map(d => d.count)).toEqual([1, ...Array(12).fill(0), 2]);
     expect(await (await get("/overview", analyst)).text()).not.toContain("@example.com");
   });
@@ -387,6 +388,7 @@ describe("staff reports through the console", () => {
       expect(await response.json()).toEqual({ attributed: true });
     }
     const before = await reports.overview();
+    expect(before.adDays.reduce((sum, day) => sum + day.count, 0)).toBe(installs.length);
     expect(before.ads).toEqual(expect.arrayContaining([
       { keyword: `Keyword ${first}`, installs: 2, paid: 0 },
       { keyword: `Keyword ${second}`, installs: 1, paid: 0 },
@@ -429,7 +431,7 @@ describe("staff reports through the console", () => {
     });
     await sync();
     expect(queriedIDs).toEqual([[first, second], [first, second]]);
-    const html = await (await get("/overview", analyst)).text();
+    const html = await (await get("/overview?view=acquisition", analyst)).text();
     expect(html).toContain(name);
     expect(html).not.toContain(`Keyword ${first}`);
     expect(html).toContain(`Keyword ${second}`);
@@ -437,6 +439,25 @@ describe("staff reports through the console", () => {
     queriedIDs = [];
     await sync();
     expect(queriedIDs).toEqual([[second], [second]]);
+  });
+
+  it("keeps headline metrics across reports and moves cohort and diagnostic detail behind report links", async () => {
+    const home = await (await get("/overview", analyst)).text();
+    expect(home.indexOf('aria-label="Summary"')).toBeLessThan(home.indexOf('aria-label="Overview reports"'));
+    expect(home).toContain("Daily active installations");
+    expect(home).not.toContain("Diagnostic signature");
+    for (const [view, heading] of [["activation", "iOS acquisition and activation"], ["acquisition", "Apple Ads keywords"], ["reliability", "iOS crash reports"]]) {
+      const link = home.match(new RegExp('href="([^"]*[?]view=' + view + '[^"]*)"'));
+      expect(link).toBeTruthy();
+      const page = await (await get(link![1].replaceAll("&amp;", "&").split("#")[0], analyst)).text();
+      expect(page).toContain('aria-label="Summary"');
+      expect(page).toContain(heading);
+      expect(page).not.toContain("<h2>Daily active installations</h2>");
+    }
+    const filtered = await (await get("/overview?source=ads&days=7", analyst)).text();
+    expect(filtered).toContain('value="ads" selected');
+    expect((await get("/overview?view=activity&view=reliability", analyst)).status).toBe(400);
+    expect((await get("/overview?view=unknown", analyst)).status).toBe(400);
   });
 
   it("turns offline lifecycle uploads into distinct UTC cohorts and completed sessions on the analyst overview", async () => {
