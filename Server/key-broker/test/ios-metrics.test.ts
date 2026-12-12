@@ -131,6 +131,27 @@ it("deduplicates diagnostics by installation and report while grouping symbolica
   );
 });
 
+it("enriches a legacy crash on replay, retaining one report and only validated diagnostic fields", async () => {
+  const id = crypto.randomUUID(), frame = crypto.randomUUID() + "+42";
+  const crash = { id: "b".repeat(64), day: today, build, signal: 9, exception: 10, frames: [frame] };
+  const details = { termination: "FRONTBOARD 0x8badf00d", osBuild: "24A5430a", exceptionCode: "0x0", stack: [frame] };
+  expect((await post("ios-crashes", crash, id, "Lively-Usage-ID")).status).toBe(204);
+  const partial = { ...crash, details: { ...details, termination: "private text", stack: [frame, "private text"] } };
+  expect((await post("ios-crashes", partial, id, "Lively-Usage-ID")).status).toBe(204);
+  const initial = await insights(env.DB, now, defaultFilter);
+  expect(initial.crashes).toMatchObject([{ reports: 1, termination: null, os_build: details.osBuild, stack: frame }]);
+  for (const body of [{ ...crash, details }, crash, partial]) {
+    expect((await post("ios-crashes", body, id, "Lively-Usage-ID")).status).toBe(204);
+  }
+  const result = await insights(env.DB, now, defaultFilter);
+  expect(result.crashes).toMatchObject([{ reports: 1, termination: details.termination, stack: frame }]);
+  expect(insightPanels(result, now)).toContain(details.termination);
+  expect((await metrics(id, today, { speechFreeLimit: 1, speechProviderRequest: 2 })).status).toBe(204);
+  expect((await insights(env.DB, now, defaultFilter)).actions).toEqual(expect.arrayContaining([
+    { action: "speechFreeLimit", installs: 1, total: 1 }, { action: "speechProviderRequest", installs: 1, total: 2 },
+  ]));
+});
+
 it("groups repeated failures by cause and build and resolves only later successes on the same route", async () => {
   const ids = Array.from({ length: 3 }, () => crypto.randomUUID()),
     route = "/v1/soniox/key";

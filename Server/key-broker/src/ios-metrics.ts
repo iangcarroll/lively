@@ -26,7 +26,13 @@ export const actions = {
   micDenied: "Microphone permission denied",
   micFailed: "Microphone start failed",
   credentials: "Missing provider credentials",
-  speechFailed: "Speech engine failed",
+  speechFailed: "Speech stopped · unspecified reason",
+  speechFreeLimit: "Speech stopped · daily free limit",
+  speechKeyService: "Speech stopped · key service denied request",
+  speechAuthentication: "Speech stopped · provider rejected credentials",
+  speechProviderBudget: "Speech stopped · provider balance or budget",
+  speechProviderRequest: "Speech stopped · provider rejected request",
+  speechOnDevice: "Speech stopped · on-device recognizer",
   translationFailed: "Translation failed",
   paywallSettings: "Paywall opened from Settings",
   paywallLimit: "Paywall opened at free limit",
@@ -103,6 +109,24 @@ export async function recordIOSMetrics(request: Request, env: Env, now: number):
   return new Response(null, { status: 204 });
 }
 
+const binaryFrame = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}\+[a-f\d]{1,16}$/;
+function frames(value: unknown, max: number): value is string[] {
+  return Array.isArray(value) && value.length <= max && value.every(v => typeof v === "string" && binaryFrame.test(v));
+}
+
+function readCrashDetails(value: unknown) {
+  if (!value || typeof value !== "object") return null;
+  const d = value as Record<string, unknown>;
+  const field = (v: unknown, pattern: RegExp) => typeof v === "string" && pattern.test(v) ? v : null;
+  const termination = field(d.termination, /^[A-Z][A-Z0-9_]{0,31} 0x[0-9a-f]{1,16}$/);
+  const exceptionCode = field(d.exceptionCode, /^0x[0-9a-f]{1,16}$/);
+  const osBuild = field(d.osBuild, /^\d{2,3}[A-Z]\d{1,6}[a-z]?$/);
+  const stack = Array.isArray(d.stack)
+    ? d.stack.filter(v => typeof v === "string" && binaryFrame.test(v)).slice(0, 24).join(" ")
+    : "";
+  return termination || exceptionCode || osBuild || stack ? { termination, exceptionCode, osBuild, stack } : null;
+}
+
 export async function recordCrash(request: Request, env: Env, now: number): Promise<Response> {
   const id = request.headers.get("Lively-Usage-ID") ?? "";
   const b = await readBatch(request);
@@ -125,11 +149,7 @@ export async function recordCrash(request: Request, env: Env, now: number): Prom
     !("exception" in b) ||
     !code(b.exception) ||
     !("frames" in b) ||
-    !Array.isArray(b.frames) ||
-    b.frames.length > 5 ||
-    b.frames.some(
-      (v) => typeof v !== "string" || !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}\+[a-f\d]{1,16}$/.test(v),
-    )
+    !frames(b.frames, 5)
   ) {
     return error(400, "invalid_crash", "Invalid crash summary.");
   }
@@ -144,9 +164,22 @@ export async function recordCrash(request: Request, env: Env, now: number): Prom
       ])
     )
       return error(429, "rate_limited", "Try again later.", 60);
-    await env.DB.prepare("INSERT INTO ios_crashes VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING")
-      .bind(b.day, install, b.id, b.build, b.signal, b.exception, b.frames.join(" "))
-      .run();
+    const report = env.DB.prepare("INSERT INTO ios_crashes VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING")
+      .bind(b.day, install, b.id, b.build, b.signal, b.exception, b.frames.join(" "));
+    // An older client may already have sent this report. Enrich it atomically on replay.
+    const details = readCrashDetails("details" in b ? b.details : null);
+    if (details) {
+      await env.DB.batch([report, env.DB.prepare(`INSERT INTO ios_crash_details
+        (install_hash, report, termination, exception_code, os_build, stack) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(install_hash, report) DO UPDATE SET
+          termination=coalesce(termination, excluded.termination),
+          exception_code=coalesce(exception_code, excluded.exception_code),
+          os_build=coalesce(os_build, excluded.os_build),
+          stack=CASE WHEN stack='' THEN excluded.stack ELSE stack END`)
+        .bind(install, b.id, details.termination, details.exceptionCode, details.osBuild, details.stack)]);
+    } else {
+      await report.run();
+    }
   }
   return new Response(null, { status: 204 });
 }

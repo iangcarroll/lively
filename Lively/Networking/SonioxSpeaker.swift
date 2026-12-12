@@ -181,7 +181,7 @@ final class SonioxSpeaker {
             do {
                 let temporary = try await provider.takeSpeechKey()
                 (key, url) = (temporary.value, temporary.websocketURL)
-            } catch SocketSetupError.fail(let message) {
+            } catch SocketSetupError.fail(let message, _) {
                 throw SpeakError.fatal(message)
             }
         }

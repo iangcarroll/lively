@@ -228,7 +228,7 @@ final class OfflineSpeechEngine: SpeechEngine {
             guard runID == self.runID else { return }
             tearDown()
             logger.error("on-device recognizer unavailable: \(error.localizedDescription, privacy: .public)")
-            onStatus(.failed(error.localizedDescription))
+            onStatus(.failed(error.localizedDescription, .onDevice))
         }
     }
 
@@ -245,7 +245,7 @@ final class OfflineSpeechEngine: SpeechEngine {
                 } catch {
                     guard let self, runID == self.runID, self.isRunning else { return }
                     self.tearDown()
-                    self.onStatus(.failed(error.localizedDescription))
+                    self.onStatus(.failed(error.localizedDescription, .onDevice))
                 }
             }
         }
@@ -353,7 +353,7 @@ final class OfflineSpeechEngine: SpeechEngine {
                 catch {
                     guard let self, runID == self.runID, self.isRunning else { return }
                     self.tearDown()
-                    self.onStatus(.failed(error.localizedDescription))
+                    self.onStatus(.failed(error.localizedDescription, .onDevice))
                 }
             }
         }
