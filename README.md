@@ -504,8 +504,9 @@ broker, a Cloudflare Worker in `Server/key-broker/`:
 3. The paired or Automatic Soniox adapter takes a key for each connection and
    opens the WebSocket to that URL directly. Audio never goes through the broker.
 4. Free sessions request a key when listening starts. The broker caps the
-   connection at the time it reserved. Pro sessions keep one spare key for
-   reconnects and refresh it before its five-minute validity expires.
+   connection at the time it reserved and checks completed Soniox usage before
+   shortening or denying another free key. Pro sessions keep one spare key
+   for reconnects and refresh it before its five-minute validity expires.
 5. Soniox rejects an expired or reused temporary key with `error_code` 401 in
    its first message. The transcriber then reconnects with a fresh key. After 3
    rejections in a row it gives up and says so, instead of blaming a key in
@@ -513,10 +514,11 @@ broker, a Cloudflare Worker in `Server/key-broker/`:
 
 ### Soniox regions
 
-Soniox runs separate US and Japan regions. From East and Southeast Asia, Japan
-saves about 150–250 ms per translation ([measurements](Tools/probe/ASIA_LATENCY.md)).
-Each region is its own Soniox project, and a temporary key works only in the
-region that minted it.
+The broker supports the US and optionally Japan. It advertises only regions
+with a configured project key. With just the US key, all clients connect to
+the US, including clients that request Japan. EU routing isn't configured.
+Each temporary key works only in the region that minted it. See the
+[regional latency measurements](Tools/probe/ASIA_LATENCY.md).
 
 - `RegionProber` measures every region the broker lists. A probe is three
   `GET https://stt-rt.<region>.soniox.com/` on one connection; the RTT is the

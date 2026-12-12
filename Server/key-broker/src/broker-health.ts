@@ -47,6 +47,7 @@ export async function recordOutcome(
     if (status === 429 && reason === "rate_limited") {
       if (body?.limit_scope === "listening" || body?.limit_scope === "network")
         reason = body.limit_scope + "_quota";
+      else if (body?.limit_scope === "listening_pending") reason = "listening_pending";
       else if (body?.plan === "free" || body?.plan === "pro") reason = "daily_quota";
       else if (response.headers.has("Retry-After") && Number(response.headers.get("Retry-After")) <= 60)
         reason = "short_rate_limit";

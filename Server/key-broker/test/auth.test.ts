@@ -2,6 +2,7 @@ import { createScheduledController, env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { hash, issueSonioxKey, type Env } from "../src/broker";
 import worker from "../src/index";
+import { completedStreams } from "./soniox-usage";
 
 const NOW = Date.UTC(2026, 9, 20, 12, 0, 30);
 
@@ -228,6 +229,23 @@ describe("signed-in keys", () => {
     expect((await issueSonioxKey(keyRequest(token), policy, NOW + 86_400_000)).status).toBe(200);
   });
 
+  it("settles pre-sign-in usage against the same account even when the next key is on another device", async () => {
+    const { token } = await signIn();
+    const device = keyRequest(token);
+    const anonymous = new Request(device);
+    anonymous.headers.delete("Authorization");
+    const config = { ...local, PER_INSTALL_MINUTES_PER_DAY: "1", PER_USER_MINUTES_PER_DAY: "3" };
+    await issueSonioxKey(anonymous, config, NOW);
+    const first = JSON.parse(String(soniox.mock.calls[0][1]?.body));
+    expect((await issueSonioxKey(device, config, NOW + 10_000)).status).toBe(200);
+    soniox.mockResolvedValueOnce(Response.json({ usage_logs: [
+      { client_reference_id: first.client_reference_id, input_audio_duration_ms: 9_150 },
+    ], next_page_cursor: null }));
+    const other = await issueSonioxKey(keyRequest(token), config, NOW + 20_000);
+    expect(await other.json()).toMatchObject({max_session_seconds: 60 - 10});
+    expect((await issueSonioxKey(anonymous, config, NOW + 21_000)).status).toBe(429);
+  });
+
   it.each([false, true])("isolates read-aloud from the live allowance and its report (signed in: %s)", async (signedIn) => {
     vi.spyOn(Date, "now").mockReturnValue(NOW);
     const token = signedIn ? (await signIn()).token : undefined;
@@ -256,6 +274,7 @@ describe("signed-in keys", () => {
       expect(await report.first()).toBeNull();
       const grant = await live();
       expect(await grant.json()).toMatchObject({max_session_seconds: 60 * (signedIn ? policy.signed_in_minutes : policy.signed_out_minutes)});
+      soniox.mockResolvedValueOnce(completedStreams(soniox.mock.calls));
       const denial = await live();
       expect(denial.status).toBe(429);
       expect(await denial.json()).toMatchObject({limit_scope: "listening", allowance: policy});
@@ -270,7 +289,7 @@ describe("signed-in keys", () => {
     const response = await worker.fetch(keyRequest(token), local);
     expect(response.status).toBe(200);
     const sent = JSON.parse((soniox.mock.calls[0] as [string, RequestInit])[1].body as string);
-    expect(sent.client_reference_id).toBe(await hash(`user:${user.id}`));
+    expect(sent.client_reference_id.split(":")[0]).toBe(await hash(`user:${user.id}`));
     expect(sent.max_session_duration_seconds).toBe(Number(local.KEY_CHARGE_SECONDS));
   });
 

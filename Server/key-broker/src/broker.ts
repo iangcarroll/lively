@@ -20,8 +20,8 @@
  * one master key per region, and a temporary key works only on its region's
  * WebSocket host.
  *
- * Keys are single-use and live KEY_TTL_SECONDS (300 s), so the spare key the
- * app holds still works after a few minutes of broker trouble.
+ * Pro can keep a spare key for KEY_TTL_SECONDS. Free listening keys
+ * are minted on demand and have a shorter window to open a stream.
  *
  * Callers may be anonymous. Abuse is bounded by per-install and per-IP limits,
  * a global daily cap and a denylist, all set in wrangler.jsonc. A signed-in
@@ -145,7 +145,7 @@ export function temporaryKeyURL(region: Region): string {
   return `${REGIONS[region].api}/v1/auth/temporary-api-key`;
 }
 
-function masterKey(env: Env, region: Region): string | undefined {
+export function masterKey(env: Env, region: Region): string | undefined {
   const key = region === "us" ? (env.SONIOX_API_KEY_US ?? env.SONIOX_API_KEY) : env.SONIOX_API_KEY_JP;
   return key?.trim() || undefined;
 }
@@ -309,10 +309,16 @@ async function issueKey(request: Request, env: Env, now: number, service: "stt" 
   if (policy && daySeconds <= connectSeconds + 5) {
     return error(429, "rate_limited", "Try again later.", secondsUntil(nextUTCMidnight(now), now));
   }
-  const listening = policy ? await reserveListening(env.DB, caller, Math.floor(now / 86_400_000),
+  const listening = policy ? await reserveListening(env, caller, now,
     60 * (userHash ? policy.signed_in_minutes : policy.signed_out_minutes),
     Math.min(limits.chargeSeconds, limits.maxSessionSeconds, daySeconds - connectSeconds)) : null;
   if (listening && !listening.seconds && policy) {
+    // Both mobile clients retry a short 429 without a plan. Do not tell
+    // them to present the daily paywall while a reservation can still settle.
+    if (listening.pending) {
+      return json(429, { error: "rate_limited", message: "Try again later.", limit_scope: "listening_pending" },
+        { "Retry-After": "5" });
+    }
     await observeAllowance(env.DB, caller, policy, true).catch(() => console.error("Allowance reporting failed"));
     return json(429, { error: "rate_limited", message: "Today's free translation time is used up.", plan, limit_scope: "listening", allowance: policy },
       { "Retry-After": String(secondsUntil(nextUTCMidnight(now), now)) });
@@ -343,9 +349,9 @@ async function issueKey(request: Request, env: Env, now: number, service: "stt" 
     .map((c, i) => (c.window === "day" ? c.limit - totals[i] + c.amount : Number.POSITIVE_INFINITY))
     .reduce((a, b) => Math.min(a, b));
   const maxSession = Math.max(1, Math.min(listening?.seconds ?? limits.maxSessionSeconds, remaining));
-  // A free key opened at the very end of its validity still belongs to the
-  // day that funded it. Shorten the key validity close to the UTC reset.
-  const keyTTL = listening ? Math.min(limits.keyTTLSeconds, daySeconds - maxSession) : limits.keyTTLSeconds;
+  // Free keys are requested on demand. Limit how long an abandoned key
+  // can still open a stream. Resuming an open stream survives key expiry.
+  const keyTTL = listening ? connectSeconds : limits.keyTTLSeconds;
 
   const regions = regionOrder(request, env);
   const minted = await mint(
@@ -364,7 +370,7 @@ async function issueKey(request: Request, env: Env, now: number, service: "stt" 
           expires_in_seconds: keyTTL,
           single_use: true,
           max_session_duration_seconds: maxSession,
-          client_reference_id: subscriptionHash ?? userHash ?? installHash,
+          client_reference_id: listening?.id ?? subscriptionHash ?? userHash ?? installHash,
         },
   );
   if (!minted.ok) {
@@ -372,7 +378,14 @@ async function issueKey(request: Request, env: Env, now: number, service: "stt" 
     await refund(env, charges);
     return error(502, "upstream", minted.unreachable ? "Couldn't reach Soniox." : "Soniox didn't issue a key.", minted.unreachable ? 2 : 5);
   }
-  if (listening && policy) await observeAllowance(env.DB, caller, policy, false).catch(() => console.error("Allowance reporting failed"));
+  if (listening && policy) {
+    const expires = Date.parse(minted.expiresAt);
+    if (Number.isFinite(expires)) {
+      await env.DB.prepare("UPDATE listening_grants SET region=?,expires_ms=? WHERE id=?")
+        .bind(minted.region, Math.max(expires, now + keyTTL * 1000), listening.id).run();
+    }
+    await observeAllowance(env.DB, caller, policy, false).catch(() => console.error("Allowance reporting failed"));
+  }
 
   // `expires_in_seconds` lets the app time the key by its own clock.
   // `regions` lists every region the app may probe and ask for.

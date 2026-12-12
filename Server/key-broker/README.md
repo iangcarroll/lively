@@ -7,14 +7,13 @@ with them, so audio never passes through the Worker.
 ```
 POST /v1/soniox/key
 Lively-Install-ID: 3F2C9A3E-6B1D-4C55-9A0E-2D7E8F1B4C6A
-Lively-Region: jp                      (optional)
+Lively-Region: us                      (optional)
 
 200 {"api_key": "...", "expires_at": "2026-10-21T01:00:34.125Z",
-     "expires_in_seconds": 300, "max_session_seconds": 7200,
-     "region": "jp",
-     "websocket_url": "wss://stt-rt.jp.soniox.com/transcribe-websocket",
-     "regions": {"us": "wss://stt-rt.soniox.com/transcribe-websocket",
-                 "jp": "wss://stt-rt.jp.soniox.com/transcribe-websocket"},
+     "expires_in_seconds": 20, "max_session_seconds": 120,
+     "region": "us",
+     "websocket_url": "wss://stt-rt.soniox.com/transcribe-websocket",
+     "regions": {"us": "wss://stt-rt.soniox.com/transcribe-websocket"},
      "plan": "free"}
 ```
 
@@ -31,10 +30,10 @@ For each request the Worker calls Soniox's
 | Field | Value |
 |---|---|
 | `usage_type` | `transcribe_websocket` |
-| `expires_in_seconds` | `KEY_TTL_SECONDS` (300) |
+| `expires_in_seconds` | 20 for free listening, up to `KEY_TTL_SECONDS` (300) for Pro |
 | `single_use` | `true` |
-| `max_session_duration_seconds` | `MAX_SESSION_SECONDS` (7200), or less near the day's limit |
-| `client_reference_id` | first 128 bits of SHA-256 of the install ID, hex |
+| `max_session_duration_seconds` | reserved seconds for free listening, up to `MAX_SESSION_SECONDS` (7200) for Pro |
+| `client_reference_id` | subject hash, with a unique reservation suffix for free listening |
 
 ## Regions
 
@@ -83,14 +82,14 @@ limits cap what that costs:
 | `PRO_KEYS_PER_MINUTE` | 10 | keys per Pro subscription or account per minute |
 | `PRO_MINUTES_PER_DAY` | 600 | listening minutes per Pro subscription or account per UTC day |
 | `GLOBAL_KEYS_PER_DAY` | 100000 | keys for everyone per UTC day |
-| `KEY_CHARGE_SECONDS` | 120 | listening time charged per key |
+| `KEY_CHARGE_SECONDS` | 120 | maximum free reservation, fixed charge for Pro and read-aloud |
 | `DENYLIST` | empty | comma-separated install, account or subscription hashes to refuse |
 
 A signed-in caller is charged per account instead of per install, so its budget
 follows it across devices. It isn't held to the per-IP daily budget, since
 people behind one carrier NAT would use up each other's time. The per-IP
 per-minute limit and the global cap still apply. Its keys carry the account's
-hash as `client_reference_id`. A token that isn't valid gets 401
+hash in `client_reference_id`. A token that isn't valid gets 401
 `signed_out`; the app then drops it and asks again anonymously.
 
 ### Free listening allowances
@@ -107,9 +106,26 @@ separate provider limits.
 The broker reserves at most `KEY_CHARGE_SECONDS` per single-use free listening
 key and sets the provider's maximum connection duration to the exact grant.
 Concurrent requests share the same daily ledger. The final grant can be
-shorter. Failed mints release the reservation. Closing a connection early can
-leave unused seconds in its grant. Free clients request keys when they start
-listening. Pro clients can continue prewarming and refreshing spare keys.
+shorter. Failed mints release the reservation. Free clients have up to 20
+seconds to start a stream. Soniox [allows resuming that stream after key
+expiry](https://docs.soniox.com/stt/rt/stream-reconnect). Pro clients can
+continue prewarming and refreshing spare keys.
+
+Before a shorter grant or denial, the broker checks the issuing project's
+[usage logs](https://docs.soniox.com/api-reference/other/get_usage_logs).
+Each configured Soniox key needs **Usage and limits** permission. The broker
+matches the unique reference it bound to each key and charges completed
+input audio rounded up to whole seconds. It keeps no audio, transcripts or
+project log payloads. The IP, key-rate and global counters still limit issuance.
+
+While prior keys could be live or waiting for logs, a short `listening_pending`
+429 lets the app retry without opening the paywall. An expired key missing
+from a complete log query gets credit only after its last possible stream end
+plus 60 seconds. Missing records can include failed streams, so this credit is
+capped at one daily allowance per subject per UTC day. Unavailable or truncated
+logs cannot release missing keys. Pre-migration reservations without a unique
+reference remain charged until reset. Lookups are bounded to three pages
+and 1.5 seconds per region, with a five-second cooldown per reservation.
 
 Clients read `POST /v1/allowance` with their installation ID and optional
 account bearer token. Reading a limit spends no time. The same policy is
@@ -127,7 +143,7 @@ distinct listeners and how often they reach the cap by run, arm and sign-in
 state. The same aggregates are available in the D1 view `allowance_results`.
 
 To cut off one install or account without a redeploy, add its hash (the
-`client_reference_id` in Soniox's usage logs) to the D1 table:
+part before `:` in the Soniox `client_reference_id`) to the D1 table:
 
 ```bash
 npx wrangler d1 execute lively-key-broker --remote \

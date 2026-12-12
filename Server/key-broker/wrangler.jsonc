@@ -38,10 +38,9 @@
   // authenticates to the gateway; the DeepSeek key is the secret
   // DEEPSEEK_API_KEY.
   "ai": { "binding": "AI" },
-  // Keys live KEY_TTL_SECONDS, so the app's spare key survives a few minutes
-  // of broker trouble; the app replaces it a minute before it expires.
-  // Every key is charged KEY_CHARGE_SECONDS of listening: about half the
-  // ~240 s refresh, since reconnects on flaky networks take extra keys.
+  // Pro can hold a spare for KEY_TTL_SECONDS. Free listening keys open a
+  // stream within 20 s and reserve up to KEY_CHARGE_SECONDS until settled.
+  // Pro and read-aloud keep the fixed charge per key.
   "vars": {
     "KEY_TTL_SECONDS": "300",
     "MAX_SESSION_SECONDS": "7200",

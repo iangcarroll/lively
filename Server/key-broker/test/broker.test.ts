@@ -2,6 +2,7 @@ import { createScheduledController, env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { hash, issueSonioxKey, networkOf, REGIONS, temporaryKeyURL, type Env } from "../src/broker";
 import worker from "../src/index";
+import { completedStreams } from "./soniox-usage";
 
 const NOW = Date.UTC(2026, 9, 20, 12, 0, 30);
 
@@ -54,7 +55,8 @@ describe("POST /v1/soniox/key", () => {
     expect(body.api_key).toMatch(/^temp:/);
     expect(body.expires_at).toBe("2026-10-20T12:01:30Z");
     expect(body.max_session_seconds).toBe(Number(env.KEY_CHARGE_SECONDS));
-    expect(body.expires_in_seconds).toBe(300);
+    expect(body.expires_in_seconds).toBeLessThan(Number(env.KEY_TTL_SECONDS));
+    expect(body.expires_in_seconds).toBeGreaterThan(0);
 
     expect(soniox).toHaveBeenCalledOnce();
     const [url, init] = soniox.mock.calls[0] as [string, RequestInit];
@@ -62,10 +64,10 @@ describe("POST /v1/soniox/key", () => {
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer test-master-key");
     expect(JSON.parse(init.body as string)).toEqual({
       usage_type: "transcribe_websocket",
-      expires_in_seconds: 300,
+      expires_in_seconds: body.expires_in_seconds,
       single_use: true,
       max_session_duration_seconds: body.max_session_seconds,
-      client_reference_id: await hash(`install:${installID}`),
+      client_reference_id: expect.stringMatching(new RegExp("^" + await hash(`install:${installID}`) + ":.+")),
     });
   });
 
@@ -267,11 +269,18 @@ describe("rate limits", () => {
       let granted = 0;
       for (const response of results) {
         const body = await response.json<{ allowance: typeof assignment; max_session_seconds: number; plan: string }>();
-        expect(body.allowance).toEqual(assignment);
-        if (response.ok) granted += body.max_session_seconds;
-        else { expect(response.status).toBe(429); expect(body.plan).toBe("free"); }
+        if (response.ok) {
+          expect(body.allowance).toEqual(assignment);
+          granted += body.max_session_seconds;
+        } else {
+          expect(response.status).toBe(429);
+          expect(body.plan).toBeUndefined();
+        }
       }
       expect(granted).toBe(60 * assignment.signed_out_minutes);
+      soniox.mockResolvedValueOnce(completedStreams(soniox.mock.calls));
+      const exhausted = await issueSonioxKey(keyRequest(id), local, NOW + 180_000);
+      expect(await exhausted.json()).toMatchObject({plan:"free", allowance:assignment, limit_scope:"listening"});
       const report = await env.DB.prepare("SELECT * FROM allowance_results WHERE experiment=? AND arm=?")
         .bind(assignment.experiment, assignment.arm).first();
       expect(report).toMatchObject({listeners:1,reached_limit:1,minutes:assignment.signed_out_minutes});
@@ -322,6 +331,7 @@ describe("rate limits", () => {
     const lastBody = JSON.parse((soniox.mock.calls[1] as [string, RequestInit])[1].body as string);
     expect(lastBody.max_session_duration_seconds).toBe(120);
 
+    soniox.mockResolvedValueOnce(completedStreams(soniox.mock.calls));
     const third = await issueSonioxKey(keyRequest(id), local, NOW);
     expect(third.status).toBe(429);
     expect(await third.json()).toMatchObject({ error: "rate_limited", message: "Today's free translation time is used up.", plan: "free" });
