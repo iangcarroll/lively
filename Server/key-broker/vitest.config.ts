@@ -10,7 +10,12 @@ export default defineConfig(async () => {
         remoteBindings: false,
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
-          bindings: { SONIOX_API_KEY_US: "test-master-key", SONIOX_API_KEY_JP: "test-jp-master-key", TEST_MIGRATIONS: migrations },
+          bindings: {
+            SONIOX_API_KEY_US: "test-master-key",
+            SONIOX_API_KEY_JP: "test-jp-master-key",
+            SONIOX_API_KEY_EU: "test-eu-master-key",
+            TEST_MIGRATIONS: migrations,
+          },
         },
       }),
     ],

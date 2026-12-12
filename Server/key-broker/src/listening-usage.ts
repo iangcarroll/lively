@@ -1,4 +1,4 @@
-import { masterKey, REGIONS, type Env, type Region } from "./broker";
+import { masterKey, REGION_IDS, REGIONS, type Env, type Region } from "./broker";
 
 // Soniox filters by *end* time. Include the entire possible stream lifetime,
 // even if the connection opened at the last instant of the key's validity.
@@ -98,7 +98,7 @@ export async function reconcileListening(env: Env, day: number, account: boolean
     .bind(now, day, subject, now - POLL_MS, now - LOG_GRACE_MS)
     .all<Grant>();
   await Promise.all(
-    (["us", "jp"] as const).map(async (region) => {
+    REGION_IDS.map(async (region) => {
       const grants = results.filter((g) => g.region === region);
       if (!grants.length) return;
       try {
