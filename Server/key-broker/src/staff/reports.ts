@@ -85,6 +85,8 @@ export interface Overview {
   paywallFollowUp: PaywallRow[];
   usage: Usage;
   accounts: number;
+  activeSubscriptions: number;
+  adDays: { day: string; count: number }[];
   grants: number;
   stores: { store: Store; count: number }[];
   days: { day: string; count: number }[];
@@ -102,7 +104,7 @@ export class StaffReports extends WorkerEntrypoint<Env> {
     const today = epochDay * DAY_MS;
     const start = today - 13 * DAY_MS;
     const db = this.env.DB;
-    const [accounts, stores, daily, ads, active, usageDays, platforms] = await db.batch<Record<string, unknown>>([
+    const [accounts, stores, daily, ads, active, usageDays, platforms, adDays, subscriptions] = await db.batch<Record<string, unknown>>([
       db.prepare("SELECT count(*) AS accounts, count(CASE WHEN free_pro = 1 THEN 1 END) AS grants FROM users"),
       db.prepare("SELECT store, count(*) AS count FROM subscription_observations GROUP BY store"),
       db.prepare(`SELECT date(created_at, 'unixepoch') AS day, count(*) AS count FROM users
@@ -120,7 +122,11 @@ export class StaffReports extends WorkerEntrypoint<Env> {
         WHERE day BETWEEN ?1 - 13 AND ?1 GROUP BY day`).bind(epochDay),
       db.prepare(`SELECT platform, count(*) AS installs, sum(opens) AS opens, sum(closes) AS closes,
         sum(seconds) AS seconds FROM app_usage_days WHERE day = ? GROUP BY platform`).bind(epochDay),
+      db.prepare(`SELECT date(received_at,'unixepoch') day,count(*) count FROM apple_ads_installs
+        WHERE received_at BETWEEN ? AND ? GROUP BY day`).bind(start / 1000, Math.floor(now / 1000)),
+      db.prepare(`SELECT count(*) n FROM subscription_observations WHERE (${statusSQL})='active'`).bind(now),
     ]);
+    const adCounts = new Map(adDays.results.map(row => [row.day, Number(row.count)]));
     const counts = new Map(daily.results.map(row => [row.day, Number(row.count)]));
     const days = Array.from({ length: 14 }, (_, i) => {
       const day = isoDay(start + i * DAY_MS);
@@ -141,6 +147,8 @@ export class StaffReports extends WorkerEntrypoint<Env> {
           closes: Number(row.closes), seconds: Number(row.seconds),
         })),
       },
+      adDays: days.map(({ day }) => ({ day, count: adCounts.get(day) ?? 0 })),
+      activeSubscriptions: Number(subscriptions.results[0].n),
       accounts: Number(accounts.results[0].accounts),
       grants: Number(accounts.results[0].grants),
       stores: stores.results.map(r => ({ store: r.store as Store, count: Number(r.count) })),

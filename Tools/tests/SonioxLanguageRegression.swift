@@ -1,6 +1,7 @@
 import Foundation
 
 // These fakes isolate the real token parser from network and credentials.
+struct Pro { static let shared = Pro(); let isPro = false }
 protocol SocketDialect: AnyObject {}
 struct SocketStream: Hashable {
     let id: Int
@@ -9,7 +10,7 @@ struct SocketStream: Hashable {
 enum SocketSignal {
     case none, ready, boundary
     case retry(String, throttled: Bool = false)
-    case fail(String)
+    case fail(String, SpeechFailureCause = .unspecified)
 }
 final class ResilientSocket {
     var onStatus: (SpeechEngineStatus) -> Void = { _ in }
@@ -113,6 +114,11 @@ extension URLSessionWebSocketTask.Message {
     @MainActor static func main() {
         let ja = Language("ja")
         let (switching, switches) = engine()
+        for (code, expected) in [(400, SpeechFailureCause.providerRequest), (401, .authentication), (402, .providerBudget)] {
+            let signal = switching.receive(.json(["error_code": code]), on: .init(id: 1, isCatchUp: false))
+            if case .fail(_, let cause) = signal { require(cause == expected, "terminal cause for HTTP \(code)") }
+            else { require(false, "expected a terminal error for HTTP \(code)") }
+        }
         send(
             switching,
             [

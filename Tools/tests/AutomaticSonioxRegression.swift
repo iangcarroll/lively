@@ -1,6 +1,7 @@
 import Foundation
 
 // These fakes isolate the real token parser from network and credentials.
+struct Pro { static let shared = Pro(); let isPro = false }
 protocol SocketDialect: AnyObject {}
 struct SocketStream: Hashable {
     let id: Int
@@ -9,7 +10,7 @@ struct SocketStream: Hashable {
 enum SocketSignal {
     case none, ready, boundary
     case retry(String, throttled: Bool = false)
-    case fail(String)
+    case fail(String, SpeechFailureCause = .unspecified)
 }
 final class ResilientSocket {
     var onStatus: (SpeechEngineStatus) -> Void = { _ in }

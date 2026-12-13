@@ -70,6 +70,10 @@ interface Crash {
   signal: number;
   exception: number;
   frames: string;
+  termination: string | null;
+  exception_code: string | null;
+  os_build: string | null;
+  stack: string | null;
   reports: number;
   installs: number;
   lastDay: number;
@@ -84,6 +88,8 @@ export interface Insights {
   limits: number;
   failures: number;
   requests: number;
+  dailyTranslations: {day: string; count: number}[];
+  dailyHealth: {day: string; count: number}[];
 }
 
 export async function insights(db: D1Database, now: number, filter: InsightFilter): Promise<Insights> {
@@ -111,7 +117,7 @@ export async function insights(db: D1Database, now: number, filter: InsightFilte
       AND s.first_paid_at BETWEEN x.cohort*86400 AND (?2+1)*86400-1)) paid,
     total(cohort+1<?2) d1Eligible,total(d1 AND cohort+1<?2) d1,
     total(cohort+7<?2) d7Eligible,total(d7 AND cohort+7<?2) d7 FROM installs x WHERE opened=1`;
-  const [cohort, actions, builds, health, volumes, crashes] = await db.batch<Record<string, unknown>>([
+  const [cohort, actions, builds, health, volumes, crashes, dailyHealth, dailyTranslations] = await db.batch<Record<string, unknown>>([
     activityQuery(cohortSQL),
     activityQuery(
       "SELECT action,count(DISTINCT install_hash) installs,sum(total) total FROM activity WHERE total>0 GROUP BY action ORDER BY total DESC",
@@ -141,15 +147,27 @@ export async function insights(db: D1Database, now: number, filter: InsightFilte
       .bind(start, end),
     db
       .prepare(
-        `SELECT build,signal,exception,frames,count(*) reports,count(DISTINCT install_hash) installs,max(day) lastDay
-      FROM ios_crashes WHERE day BETWEEN ? AND ? GROUP BY build,signal,exception,frames
+        `SELECT build,signal,exception,frames,termination,exception_code,os_build,stack,count(*) reports,count(DISTINCT install_hash) installs,max(day) lastDay
+      FROM ios_crashes LEFT JOIN ios_crash_details USING(install_hash,report) WHERE day BETWEEN ? AND ?
+      GROUP BY build,signal,exception,frames,termination,exception_code,os_build,stack
       ORDER BY reports DESC,lastDay DESC LIMIT 50`,
       )
       .bind(start, end),
+    db.prepare(`SELECT day,sum(CASE WHEN status>=500 THEN requests ELSE 0 END) n FROM broker_outcomes
+      WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day`).bind(start, end),
+    activityQuery(`SELECT day,count(DISTINCT install_hash) n FROM activity
+      WHERE action='firstReply' AND total>0 GROUP BY day ORDER BY day`),
   ]);
+  const translationsByDay = new Map(dailyTranslations.results.map(r => [Number(r.day), Number(r.n)]));
+  const failedByDay = new Map(dailyHealth.results.map(r => [Number(r.day), Number(r.n)]));
+  const series = (counts: Map<number, number>) => Array.from({ length: filter.days }, (_, i) => ({
+    day: new Date((start + i) * DAY_MS).toISOString().slice(0, 10), count: counts.get(start + i) ?? 0,
+  }));
   const totals = volumes.results[0];
   return {
     filter,
+    dailyHealth: series(failedByDay),
+    dailyTranslations: series(translationsByDay),
     cohort: cohort.results[0] as unknown as Cohort,
     actions: actions.results as unknown as ActionRow[],
     builds: builds.results as unknown as Build[],

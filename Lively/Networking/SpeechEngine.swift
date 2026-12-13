@@ -100,10 +100,21 @@ struct AutoSpeechSegment: Equatable, Sendable {
     var isPartnerEvidence = false
 }
 
+/// Stable reporting categories. Provider messages may contain request details and stay on the device.
+enum SpeechFailureCause: String {
+    case unspecified = "speechFailed"
+    case freeLimit = "speechFreeLimit"
+    case keyService = "speechKeyService"
+    case authentication = "speechAuthentication"
+    case providerBudget = "speechProviderBudget"
+    case providerRequest = "speechProviderRequest"
+    case onDevice = "speechOnDevice"
+}
+
 enum SpeechEngineStatus: Equatable {
     case idle
     case connecting
     case live
     case reconnecting
-    case failed(String)
+    case failed(String, SpeechFailureCause = .unspecified)
 }

@@ -186,9 +186,9 @@ final class SonioxKeyProvider {
             case 429 where brokerError?.plan == nil && retryAfter <= 60: throw URLError(.resourceUnavailable)
             case 429 where brokerError?.plan == "free" && endpoint == self.endpoint && brokerError?.limit_scope != "network":
                 Pro.shared.reachedListeningLimit(brokerError?.allowance, token: token)
-                throw SocketSetupError.fail(message ?? String(localized: "Today's free translation time is used up."))
+                throw SocketSetupError.fail(message ?? String(localized: "Today's free translation time is used up."), .freeLimit)
             case 400, 403, 429, 503:
-                throw SocketSetupError.fail(message ?? String(localized: "Lively's key service turned down the request."))
+                throw SocketSetupError.fail(message ?? String(localized: "Lively's key service turned down the request."), .keyService)
             default: throw URLError(.badServerResponse)
             }
         }

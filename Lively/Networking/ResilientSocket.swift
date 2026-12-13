@@ -54,7 +54,7 @@ protocol SocketDialect: AnyObject {
 }
 
 extension SocketDialect {
-    func keyRejected() -> SocketSignal { .fail(rejectedKeyMessage) }
+    func keyRejected() -> SocketSignal { .fail(rejectedKeyMessage, .authentication) }
     func sessionDidOpen(_ stream: SocketStream) {}
     func connectFailed(_ stream: SocketStream) {}
     var keepaliveMessage: URLSessionWebSocketTask.Message? { nil }
@@ -69,7 +69,7 @@ extension SocketDialect {
 
 enum SocketSetupError: Error {
     /// Permanent: stop and report.
-    case fail(String)
+    case fail(String, SpeechFailureCause = .unspecified)
 }
 
 enum SocketSignal {
@@ -82,7 +82,7 @@ enum SocketSignal {
     /// for limits such as too many concurrent connections.
     case retry(String, throttled: Bool = false)
     /// Permanent: stop and report.
-    case fail(String)
+    case fail(String, SpeechFailureCause = .unspecified)
 }
 
 /// One server session. The live stream gets the microphone; a catch-up
@@ -501,9 +501,9 @@ final class ResilientSocket {
                 guard let connection, !connection.isClosed, !Task.isCancelled else { return }
                 self.debugLog("stream \(stream.id) has its request after \(connection.createdAt.duration(to: .now))")
                 self.start(connection, request: request)
-            } catch SocketSetupError.fail(let message) {
+            } catch SocketSetupError.fail(let message, let cause) {
                 guard let connection, !connection.isClosed else { return }
-                self.connection(connection, failed: .fail(message))
+                self.connection(connection, failed: .fail(message, cause))
             } catch {
                 guard let connection, !connection.isClosed else { return }
                 self.connection(connection, failed: .retry(String(localized: "Couldn't connect")))
@@ -800,8 +800,8 @@ final class ResilientSocket {
             }
             throttled = throttled || isThrottled
             handleFailure()
-        case .fail(let message):
-            fail(message)
+        case .fail(let message, let cause):
+            fail(message, cause)
         }
     }
 
@@ -836,8 +836,8 @@ final class ResilientSocket {
 
         if let response = primary?.socket?.response as? HTTPURLResponse {
             if response.statusCode == 401 || response.statusCode == 403,
-               case .fail(let message) = dialect.keyRejected() {
-                fail(message)
+               case .fail(let message, let cause) = dialect.keyRejected() {
+                fail(message, cause)
                 return
             }
             if response.statusCode == 429 { throttled = true }
@@ -866,7 +866,7 @@ final class ResilientSocket {
         }
     }
 
-    private func fail(_ message: String) {
+    private func fail(_ message: String, _ cause: SpeechFailureCause) {
         endPause()
         hedgeTask?.cancel()
         isRunning = false
@@ -875,7 +875,7 @@ final class ResilientSocket {
         side.forEach { closeSide($0) }
         clearCatchUpRetries()
         backlog.removeAll()
-        status = .failed(message)
+        status = .failed(message, cause)
     }
 
     /// `keepingAudio` puts audio the server hadn't finalized back in the

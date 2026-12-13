@@ -359,7 +359,7 @@ final class ConversationStore {
         }
         engine.onStatus = { [weak self, weak engine] status in
             guard let self, let engine, self.engine === engine else { return }
-            if case .failed(let message) = status, self.canFallBackToOnDevice {
+            if case .failed(let message, _) = status, self.canFallBackToOnDevice {
                 self.fallBackToOnDevice(reason: message)
                 return
             }
@@ -1607,8 +1607,8 @@ final class ConversationStore {
             status = .live
         case .reconnecting:
             status = isOnline ? .reconnecting : .offline
-        case .failed(let message):
-            AppUsage.shared?.action(.speechFailed, mode: speechMetricsMode)
+        case .failed(let message, let cause):
+            AppUsage.shared?.speechStopped(cause, mode: speechMetricsMode)
             status = .failed(message)
             stopListening()
             releaseEngine()

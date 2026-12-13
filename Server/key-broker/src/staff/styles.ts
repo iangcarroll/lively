@@ -48,4 +48,23 @@ input{min-width:0;flex:1;background:var(--bg);border:1px solid var(--rule);color
 .insight-filters label{display:grid;gap:4px}.insight-filters select{font:inherit;padding:5px}
 .panel details{margin-top:12px}.panel summary{cursor:pointer}.attention{border-left:3px solid #ba632e;padding-left:10px}
 .panel code{overflow-wrap:anywhere}.panel .split>div{min-width:0}
+
+.overview{--teal:#187368;--tint:#edeefb}.overview-date{font-size:14px;color:var(--muted);margin:3px 0 22px}
+.headline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:22px 0}
+.headline>div{display:grid;grid-template-rows:subgrid;grid-row:span 3;gap:4px;min-width:0;padding:0 clamp(15px,2.8vw,38px)}.headline>div+div{border-left:1px solid var(--rule)}
+.headline .metric-label{color:var(--muted);line-height:1.3}.headline strong{font-size:clamp(32px,4vw,48px);font-variant-numeric:tabular-nums;letter-spacing:-.055em;font-weight:650;line-height:1.13}
+.report-tabs{display:flex;align-items:stretch;gap:clamp(15px,3vw,36px);margin:30px 0 20px;border-bottom:1px solid var(--rule);scroll-margin-top:16px}
+.report-tabs a{padding:0 0 11px;color:var(--muted);font-size:15px;text-decoration:none;font-weight:600;border-bottom:3px solid transparent}.report-tabs a[aria-current]{color:var(--accent);border-color:var(--accent)}.report-tabs a:hover{color:var(--ink)}
+.trend-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.overview .panel{min-width:0}.overview .panel .heading{align-items:baseline}
+.overview .heading>span{white-space:nowrap}.trend{margin:16px 0 10px;overflow:visible}.trend text{font:12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--muted)}
+.trend text[text-anchor=end]{text-anchor:end}.trend text[text-anchor=start]{text-anchor:start}.trend .guide{stroke:var(--rule);fill:none;stroke-dasharray:3 4}
+.plot-fill{fill:var(--tint)}.plot-line{stroke:var(--accent);fill:none;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}.plot-dot{fill:var(--accent)}.plot-dot.partial{fill:var(--card);stroke:var(--accent);stroke-width:2}
+.trend .partial-zero{stroke:var(--teal);stroke-width:2;stroke-dasharray:3 2}.trend .plot-bar{fill:var(--teal)}.trend .plot-bar.partial{fill:var(--card);stroke:var(--teal);stroke-dasharray:3 2}.chart-foot{border-top:1px solid var(--rule);padding-top:12px;font-size:13px;color:var(--muted)}.chart-foot b{color:var(--ink)}
+.report-detail{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:15px 20px;margin-bottom:12px}.report-detail>summary,.overview .panel summary{cursor:pointer;font-weight:600}.report-detail>summary span{font-weight:400;color:var(--muted);margin-left:8px;font-size:13px}
+.report-detail .panel{margin:16px 0 0;border:0;padding:0;box-shadow:none}.milestones{list-style:none;margin:10px 0;padding:0}.milestones li{margin:13px 0}.milestones li>div{display:flex;gap:8px;line-height:1.25;align-items:baseline;font-size:14px}.milestones span{flex:1}.milestones small{width:44px;text-align:right}
+.milestones meter{width:100%;height:7px;display:block;margin-top:5px;appearance:none;background:var(--tint);border:0;border-radius:4px}.milestones meter::-webkit-meter-bar{background:var(--tint);border:0;border-radius:4px}.milestones meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:4px}.milestones meter::-moz-meter-bar{background:var(--accent);border-radius:4px}
+.overview .insight-filters select{background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:7px;padding:7px 10px}.overview .insight-filters button{padding:7px 14px}
+@media(max-width:760px){.trend-pair{grid-template-columns:1fr;gap:0}.overview .panel .heading{flex-wrap:wrap;gap:4px 12px}.headline small{font-size:12px}.report-tabs{gap:16px}}
+@media(max-width:500px){.headline{padding:15px 0;border-radius:12px}.headline>div{padding:0 9px}.headline .metric-label{font-size:12px}.headline small{font-size:11px;line-height:1.25}.report-tabs{justify-content:space-between;gap:6px;margin-top:24px}.report-tabs a{font-size:13px}.overview .trend text{font-size:15px}}
+@media(prefers-color-scheme:dark){.overview{--teal:#70c8b8;--tint:#27273d}}
 `;
