@@ -1,4 +1,5 @@
-import { insightPanels } from "./insight-views";
+import { trend } from "./charts";
+import { activationPanels, reliabilityPanels } from "./insight-views";
 import { planTitles } from "../offerings";
 import { paidLeader, revenueLeader, type PaywallRow } from "./paywalls";
 import type { Store } from "./observations";
@@ -32,21 +33,6 @@ function metric(label: string, value: number, caption: string) {
   return `<div><span class="metric-label">${label}</span><strong>${number(value)}</strong><small>${caption}</small></div>`;
 }
 
-function chart(days: Overview["days"], series: string) {
-  const max = Math.max(1, ...days.map(d => d.count));
-  const bars = days.map((d, i) => {
-    const height = 98 * d.count / max;
-    const x = 14 + i * 51;
-    const label = date(Date.parse(d.day), false);
-    return `<g><title>${label} · ${number(d.count)} ${series.toLowerCase()}</title>
-      <rect x="${x}" y="${123 - height}" width="30" height="${height}" rx="4"></rect>
-      <text class="value" x="${x + 15}" y="${115 - height}">${number(d.count)}</text>
-      <text class="day" x="${x + 15}" y="146">${Number(d.day.slice(-2))}</text></g>`;
-  }).join("");
-  return `<svg role="img" aria-label="${series} by UTC day. ${days.map(d => `${d.day}, ${d.count}`).join(". ")}" viewBox="0 0 720 154">
-    <path d="M4 25H716 M4 74H716 M4 123H716" class="grid"/>${bars}</svg>`;
-}
-
 function sessionLength(seconds: number, closes: number) {
   if (!closes) return "—";
   const mean = Math.round(seconds / closes);
@@ -54,7 +40,7 @@ function sessionLength(seconds: number, closes: number) {
   return Math.floor(mean / 60) + "m " + mean % 60 + "s";
 }
 
-function appUsage(data: Usage) {
+function sessions(data: Usage) {
   const names = { ios: "iOS", android: "Android", macos: "macOS" };
   const summary = (label: string, installs: number, opens: number, closes: number, seconds: number) =>
     `<tr><th scope="row">${label}</th><td class="num">${number(installs)}</td><td class="num">${number(opens)}</td>
@@ -64,15 +50,9 @@ function appUsage(data: Usage) {
     <th class="num">Opens</th><th class="num">Closes</th><th class="num">Avg. session</th></tr></thead><tbody>
     ${data.today.map(r => summary(names[r.platform], r.installs, r.opens, r.closes, r.seconds)).join("")}
     </tbody><tfoot>${summary("Total", data.dau, total("opens"), total("closes"), total("seconds"))}</tfoot></table></div>`;
-  return `<section class="panel"><div class="heading"><h2>App usage</h2><span>UTC</span></div>
-    <p class="sub">Each installation counts once per period, including signed-out use.</p>
-    <div class="metrics usage-metrics">${metric("Daily active", data.dau, "Today")}
-    ${metric("Weekly active", data.wau, "Last 7 days")}${metric("Monthly active", data.mau, "Last 30 days")}</div>
-    ${data.mau ? `<h3>Daily active installations</h3>${chart(data.days, "Active installations")}
-    <small>${date(Date.parse(data.days[0].day), false)} – ${date(Date.parse(data.days.at(-1)!.day), false)} UTC</small>
-    <h3>Sessions today</h3>${data.today.length ? table : '<p class="empty">No app activity received for today.</p>'}
-    <small>Closes count observed exits from the foreground. Average session length uses those closes.</small>`
-    : '<p class="empty">No app activity received in the last 30 days.</p>'}</section>`;
+  return `<details class="report-detail"><summary>Sessions today <span>${number(data.dau)} active installations</span></summary>
+    ${data.today.length ? table : '<p class="empty">No app activity received for today.</p>'}
+    <small>Average session length uses observed foreground exits.</small></details>`;
 }
 
 function paywallPanel(rows: PaywallRow[], followUp: PaywallRow[]) {
@@ -115,7 +95,7 @@ function paywallResults(id: string, rows: PaywallRow[], followUp: PaywallRow[]) 
       <small>Keyword comparisons use Apple Ads attribution. A lead requires separation of all three variants’ 99% intervals at this snapshot. Keyword results are exploratory.</small>`}</section>`;
 }
 
-export function overviewPage(access: Access, data: Overview) {
+export function overviewPage(access: Access, data: Overview, view = "activity") {
   const total = data.stores.reduce((n, s) => n + s.count, 0);
   const recent = data.days.reduce((n, d) => n + d.count, 0);
   const stores = (["apple", "play"] as const).map(store => `<div class="entry"><span>${storeName(store)}</span>
@@ -124,25 +104,52 @@ export function overviewPage(access: Access, data: Overview) {
     <th class="num">Paid subscriptions</th></tr></thead><tbody>${data.ads.map(a => `<tr><td>${escape(a.keyword)}</td>
     <td class="num">${number(a.installs)}</td><td class="num">${number(a.paid)}</td></tr>`).join("")}</tbody></table>`
     : '<p class="empty">No attributed installs in this period.</p>';
-  return page("overview", access, `<p class="intro">App usage, account growth and store activity <span>·</span> ${date(data.now)} UTC</p>
-    ${data.insights ? insightPanels(data.insights, data.now) : ""}
-    ${appUsage(data.usage)}
+  const today = new Date(data.now).toISOString().slice(0, 10);
+  const since = date(Date.parse(data.days[0].day), false) + " – " + date(data.now, false) + " UTC";
+  const adCount = data.adDays?.reduce((sum, d) => sum + d.count, 0);
+  const tabs = [["activity", "Activity"], ["activation", "Activation & Pro"], ["acquisition", "Acquisition"], ["reliability", "Reliability"]];
+  const filter = data.insights?.filter;
+  const nav = tabs.map(([key, label]) => {
+    const params = new URLSearchParams({ view: key });
+    if (filter && (key === "activation" || key === "reliability")) params.set("days", String(filter.days));
+    if (filter && key === "activation") params.set("source", filter.source);
+    return `<a href="/overview?${escape(params.toString())}#reports"${key === view ? ' aria-current="page"' : ""}>${label}</a>`;
+  }).join("");
+  const activity = () => `<div class="trend-pair"><section class="panel"><div class="heading"><h2>Daily active installations</h2><span>14 days</span></div>
+    <p class="sub">${since} · Today is partial</p>
+    ${data.usage.mau ? trend(data.usage.days, "Active installations", "line", today) : '<p class="empty">No app activity received in the last 30 days.</p>'}
+    <div class="chart-foot"><b>${number(data.usage.wau)}</b> active in the last 7 days</div></section>
+    <section class="panel"><div class="heading"><h2>Account registrations</h2><span>14 days</span></div>
+    <p class="sub">${since} · Today is partial</p>${trend(data.days, "Registrations", "bars", today)}
+    <div class="chart-foot"><b>${number(recent)}</b> registrations in this period · ${number(data.accounts)} total accounts</div></section></div>
+    ${sessions(data.usage)}`;
+  const acquisition = () => `<section class="panel"><div class="heading"><h2>Verified Apple Ads installs</h2><span>14 days</span></div>
+    <p class="sub">${since} · Today is partial</p>${trend(data.adDays ?? [], "Verified Apple Ads installs", "line", today)}
+    <details><summary>Apple Ads keywords</summary><p class="sub">Top five by attributed installs in the last 14 UTC days, with subsequent first payments.</p>${ads}</details></section>
+    <details class="report-detail"><summary>Subscriptions by store <span>${number(total)} records</span></summary>
+    <div class="stores">${stores}</div><small>Includes ended subscriptions on file. ${number(data.grants)} accounts have complimentary Pro.</small></details>
+    `;
+  const experiments = () => `    <details class="report-detail"><summary>Paywall experiments</summary>${paywallPanel(data.paywalls ?? [], data.paywallFollowUp ?? [])}</details>
     ${data.allowances?.length ? `<section class="panel"><h2>Daily free time tests</h2><div class="scroll"><table>
       <thead><tr><th>Test</th><th>Variant</th><th>Sign-in state</th><th>Daily minutes</th><th>Listeners</th><th>Reached limit</th><th>Limit rate</th></tr></thead>
       <tbody>${data.allowances.map(r => `<tr><th>${escape(r.experiment)}</th><td>${escape(r.arm)}</td><td>${escape(r.tier)}</td><td>${r.minutes}</td>
       <td>${number(r.listeners)}</td><td>${number(r.reached_limit)}</td><td>${(100*r.reached_limit/r.listeners).toFixed(1)}%</td></tr>`).join("")}</tbody>
       </table></div><small>Each installation or signed-in account counts once per test, starting with a listening request.</small></section>` : ""}
-    ${paywallPanel(data.paywalls ?? [], data.paywallFollowUp ?? [])}
-    <section class="metrics" aria-label="Summary">
-    ${metric("Registered users", data.accounts, "Current Lively accounts")}
-    ${metric("Recorded subscriptions", total, "Production store records on file")}
-    ${metric("Complimentary Pro", data.grants, "Accounts with a Pro grant")}</section>
-    <div class="split"><section class="panel"><div class="heading"><h2>Account registrations</h2><span>14 days</span></div>
-    <div class="chart-total"><strong>${number(recent)}</strong> registrations</div>${chart(data.days, "Registrations")}
-    <small>${date(Date.parse(data.days[0].day), false)} – ${date(data.now, false)} UTC · Current accounts by creation date</small></section>
-    <section class="panel"><h2>Subscriptions by store</h2><p class="sub">Latest production record per subscription.</p>
-    <div class="stores">${stores}</div><small>Includes ended subscriptions on file.</small></section></div>
-    <section class="panel"><h2>Apple Ads keywords</h2><p class="sub">Top five by attributed installs in the last 14 UTC days, with subsequent first payments.</p>${ads}</section>`);
+    `;
+  let report: string;
+  switch (view) {
+    case "activation": report = (data.insights ? activationPanels(data.insights, data.now) : "") + experiments(); break;
+    case "acquisition": report = acquisition(); break;
+    case "reliability": report = data.insights ? reliabilityPanels(data.insights, data.now) : ""; break;
+    default: report = activity();
+  }
+  return page("overview", access, `<div class="overview"><p class="overview-date">${date(data.now)} UTC</p>
+    <section class="headline" aria-label="Summary">
+    ${metric("Monthly active", data.usage.mau, "Distinct installations · 30 days")}
+    ${adCount === undefined ? "" : metric("Ad-attributed installs", adCount, "Verified Apple Ads · 14 days")}
+    ${data.activeSubscriptions === undefined ? "" : metric("Active subscriptions", data.activeSubscriptions, "Current store status")}
+    </section><div id="reports" class="report-tabs" role="navigation" aria-label="Overview reports">${nav}</div>
+    ${report}</div>`);
 }
 
 function lookup(action: string, label: string, placeholder: string, hint: string) {
