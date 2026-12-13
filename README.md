@@ -455,7 +455,7 @@ xcodebuild test -project Lively.xcodeproj -scheme Lively -destination 'platform=
 | Soniox Automatic: persistent one-way incoming stream, source lanes and optional targets | `Networking/AutomaticSonioxTranscriber.swift` |
 | Soniox paired: WebSocket to `stt-rt-v6` with native two-way translation and endpoint detection | `Networking/SonioxTranscriber.swift` |
 | Soniox: temporary keys from the broker, with one spare kept ready | `Networking/SonioxKeyProvider.swift` |
-| Soniox: picks the region (US or Japan) with the shortest round trip | `Networking/RegionProber.swift` |
+| Soniox: measures round trips to the US, Japan and EU | `Networking/RegionProber.swift` |
 | Key broker: Cloudflare Worker that mints temporary Soniox keys and translates text | `Server/key-broker/` |
 | Turns, utterances, translation scheduling, which sentences to speak | `Model/ConversationStore.swift` |
 | Speech-to-speech: Soniox `tts-rt-v2`, a stream per sentence | `Networking/SonioxSpeaker.swift` |
@@ -514,18 +514,17 @@ broker, a Cloudflare Worker in `Server/key-broker/`:
 
 ### Soniox regions
 
-The broker supports the US and optionally Japan. It advertises only regions
-with a configured project key. With just the US key, all clients connect to
-the US, including clients that request Japan. EU routing isn't configured.
-Each temporary key works only in the region that minted it. See the
+The broker advertises the US, Japan and EU when their respective project
+keys are configured. Each temporary key works only in the region that
+minted it. See the [broker setup](Server/key-broker/README.md#regions) and
 [regional latency measurements](Tools/probe/ASIA_LATENCY.md).
 
 - `RegionProber` measures every region the broker lists. A probe is three
   `GET https://stt-rt.<region>.soniox.com/` on one connection; the RTT is the
   faster of the last two, so handshakes don't count.
-- It probes at launch, on foreground, when the network path changes, every
-  10 min while listening, and after 2 failed connects. It never probes on a
-  timer while idle.
+- It probes when it learns new regions, at launch, on foreground, when the
+  network path changes and after 2 failed connects. Pro clients also probe
+  every 10 minutes while listening.
 - Each region's score is a smoothed RTT plus up to 500 ms for failed probes and
   connects. The choice moves only to a region at least 25% and 40 ms better.
 - The choice goes to the broker as `Lively-Region` and applies to the next
@@ -533,8 +532,9 @@ Each temporary key works only in the region that minted it. See the
   region is dropped.
 - After 2 failed connects in a row in one region, the next connection goes to
   the next-best region.
-- Before the first probe the app sends no region, and the broker picks one
-  from the caller's country.
+- Before the first probe the app sends no region. The broker uses Cloudflare
+  geography until the app has a measured choice. Both listening and speech
+  requests use that choice.
 
 The broker URL comes from the `LIVELY_KEY_BROKER_URL` build setting, through
 the `LivelyKeyBrokerURL` key in `Config/Lively-Info.plist`, and points at the

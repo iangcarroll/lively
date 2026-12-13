@@ -1,6 +1,6 @@
 import { createScheduledController, env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
-import { hash, issueSonioxKey, networkOf, REGIONS, temporaryKeyURL, type Env } from "../src/broker";
+import { hash, issueSonioxKey, networkOf, regionOrder, REGIONS, temporaryKeyURL, type Env } from "../src/broker";
 import worker from "../src/index";
 import { completedStreams } from "./soniox-usage";
 
@@ -21,14 +21,16 @@ afterEach(() => vi.restoreAllMocks());
 function keyRequest(
   installID: string = crypto.randomUUID(),
   ip = randomIP(),
-  { region, country = "US", path = "/v1/soniox/key" }: { region?: string; country?: string; path?: string } = {},
+  { region, country = "US", continent, path = "/v1/soniox/key" }: {
+    region?: string; country?: string; continent?: string; path?: string;
+  } = {},
 ): Request {
   const headers: Record<string, string> = { "Lively-Install-ID": installID, "CF-Connecting-IP": ip };
   if (region !== undefined) headers["Lively-Region"] = region;
   return new Request(`https://broker.test${path}`, {
     method: "POST",
     headers,
-    cf: { country },
+    cf: { country, continent },
   } as RequestInit);
 }
 
@@ -174,6 +176,19 @@ describe("POST /v1/soniox/tts-key", () => {
 
 describe("regions", () => {
   type KeyBody = { region: string; websocket_url: string; regions: Record<string, string> };
+  const noKeys = {
+    SONIOX_API_KEY_US: undefined,
+    SONIOX_API_KEY_JP: undefined,
+    SONIOX_API_KEY_EU: undefined,
+    SONIOX_API_KEY: undefined,
+  };
+
+  it("ranks the measured project before geography and skips unconfigured projects", () => {
+    const request = keyRequest(undefined, undefined, { region: "eu", country: "JP" });
+    expect(regionOrder(request, env)).toEqual(["eu", "jp", "us"]);
+    expect(regionOrder(request, withEnv({ SONIOX_API_KEY_EU: undefined }))).toEqual(["jp", "us"]);
+    expect(regionOrder(request, withEnv({ ...noKeys, SONIOX_API_KEY_EU: "eu-only" }))).toEqual(["eu"]);
+  });
 
   it("uses the US project for US callers and lists every region", async () => {
     const body = await (await issueSonioxKey(keyRequest(), env, NOW)).json<KeyBody>();
@@ -182,6 +197,7 @@ describe("regions", () => {
     expect(body.regions).toEqual({
       us: "wss://stt-rt.soniox.com/transcribe-websocket",
       jp: "wss://stt-rt.jp.soniox.com/transcribe-websocket",
+      eu: "wss://stt-rt.eu.soniox.com/transcribe-websocket",
     });
     expect(calledURLs()).toEqual([temporaryKeyURL("us")]);
   });
@@ -195,30 +211,58 @@ describe("regions", () => {
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer test-jp-master-key");
   });
 
-  it("honors Lively-Region over the caller's country", async () => {
-    const jp = await issueSonioxKey(keyRequest(undefined, undefined, { region: "JP", country: "US" }), env, NOW);
-    expect((await jp.json<KeyBody>()).region).toBe("jp");
-    const us = await issueSonioxKey(keyRequest(undefined, undefined, { region: "us", country: "JP" }), env, NOW);
+  it("defaults European callers to the EU until the app sends a measurement", async () => {
+    const location = { country: "GB", continent: "EU" };
+    const first = await issueSonioxKey(keyRequest(undefined, undefined, location), env, NOW);
+    expect((await first.json<KeyBody>()).region).toBe("eu");
+    const us = await issueSonioxKey(keyRequest(undefined, undefined, { ...location, region: "us" }), env, NOW);
     expect((await us.json<KeyBody>()).region).toBe("us");
   });
 
-  it.each(["eu", "in", "../us", "https://evil.test"])("ignores Lively-Region %j outside the allowlist", async (region) => {
+  it.each(["jp", "eu"])("honors a US client's measured %s choice for listening and speech", async (region) => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    const id = crypto.randomUUID();
+    const ip = randomIP();
+    const initial = await (await worker.fetch(keyRequest(id, ip), env)).json<KeyBody>();
+    expect(initial.region).toBe("us");
+    const listening = initial.regions[region];
+    expect(listening).toBe(`wss://stt-rt.${region}.soniox.com/transcribe-websocket`);
+    for (const [path, socket, usage] of [
+      ["/v1/soniox/key", listening, "transcribe_websocket"],
+      ["/v1/soniox/tts-key", `wss://tts-rt.${region}.soniox.com/tts-websocket`, "tts_rt"],
+    ]) {
+      soniox.mockClear();
+      const response = await worker.fetch(keyRequest(id, ip, { path, region: region.toUpperCase() }), env);
+      expect(response.status).toBe(200);
+      const body = await response.json<KeyBody>();
+      expect(body.region).toBe(region);
+      expect(body.websocket_url).toBe(socket);
+      expect(body.regions[region]).toBe(socket);
+      expect(soniox).toHaveBeenCalledOnce();
+      const [url, init] = soniox.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe(`https://api.${region}.soniox.com/v1/auth/temporary-api-key`);
+      expect(new Headers(init.headers).get("Authorization")).toBe(`Bearer test-${region}-master-key`);
+      expect(JSON.parse(String(init.body)).usage_type).toBe(usage);
+    }
+  });
+
+  it.each(["in", "../us", "https://evil.test"])("ignores Lively-Region %j outside the allowlist", async (region) => {
     const response = await issueSonioxKey(keyRequest(undefined, undefined, { region, country: "JP" }), env, NOW);
     expect(response.status).toBe(200);
     expect((await response.json<KeyBody>()).region).toBe("jp");
     expect(calledURLs()).toEqual([temporaryKeyURL("jp")]);
   });
 
-  it("offers only regions with a master key", async () => {
-    const local = withEnv({ SONIOX_API_KEY_JP: "" });
-    const response = await issueSonioxKey(keyRequest(undefined, undefined, { region: "jp", country: "JP" }), local, NOW);
+  it.each(["jp", "eu"])("ignores a stale %s choice and advertises only configured regions", async (region) => {
+    const local = withEnv({ SONIOX_API_KEY_JP: "", SONIOX_API_KEY_EU: "  " });
+    const response = await issueSonioxKey(keyRequest(undefined, undefined, { region, country: "JP" }), local, NOW);
     const body = await response.json<KeyBody>();
     expect(body.region).toBe("us");
     expect(body.regions).toEqual({ us: REGIONS.us.websocket });
   });
 
   it("falls back to the old SONIOX_API_KEY for the US", async () => {
-    const local = withEnv({ SONIOX_API_KEY_US: undefined, SONIOX_API_KEY_JP: undefined, SONIOX_API_KEY: "legacy-key" });
+    const local = withEnv({ ...noKeys, SONIOX_API_KEY: "legacy-key" });
     const response = await issueSonioxKey(keyRequest(), local, NOW);
     expect((await response.json<KeyBody>()).region).toBe("us");
     const [, init] = soniox.mock.calls[0] as [string, RequestInit];
@@ -233,16 +277,23 @@ describe("regions", () => {
     expect(calledURLs()).toEqual([temporaryKeyURL("jp"), temporaryKeyURL("us")]);
   });
 
+  it("falls back from a failed measured region to the geographic default with a matching socket", async () => {
+    soniox.mockResolvedValueOnce(new Response("down", { status: 503 }));
+    const request = keyRequest(undefined, undefined, { region: "jp", country: "DE", continent: "EU" });
+    const response = await issueSonioxKey(request, env, NOW);
+    expect(await response.json<KeyBody>()).toMatchObject({ region: "eu", websocket_url: REGIONS.eu.websocket });
+    expect(calledURLs()).toEqual([temporaryKeyURL("jp"), temporaryKeyURL("eu")]);
+  });
+
   it("returns 502 when every region fails", async () => {
     soniox.mockRejectedValue(new TypeError("network down"));
     const response = await issueSonioxKey(keyRequest(), env, NOW);
     expect(response.status).toBe(502);
-    expect(calledURLs()).toHaveLength(2);
+    expect(calledURLs()).toEqual([temporaryKeyURL("us"), temporaryKeyURL("jp"), temporaryKeyURL("eu")]);
   });
 
   it("returns 502 without calling Soniox when no master key is set", async () => {
-    const local = withEnv({ SONIOX_API_KEY_US: undefined, SONIOX_API_KEY_JP: undefined, SONIOX_API_KEY: undefined });
-    expect((await issueSonioxKey(keyRequest(), local, NOW)).status).toBe(502);
+    expect((await issueSonioxKey(keyRequest(), withEnv(noKeys), NOW)).status).toBe(502);
     expect(soniox).not.toHaveBeenCalled();
   });
 
@@ -402,11 +453,11 @@ describe("denylist", () => {
 
 describe("Soniox failures", () => {
   // One region, so a failure isn't retried elsewhere.
-  const usOnly = withEnv({ SONIOX_API_KEY_JP: "" });
+  const usOnly = withEnv({ SONIOX_API_KEY_JP: "", SONIOX_API_KEY_EU: "" });
 
   it("returns 502 and refunds the charge when Soniox errors", async () => {
     const id = crypto.randomUUID();
-    const local = withEnv({ PER_INSTALL_KEYS_PER_MINUTE: "1", SONIOX_API_KEY_JP: "" });
+    const local = { ...usOnly, PER_INSTALL_KEYS_PER_MINUTE: "1" };
     soniox.mockResolvedValueOnce(new Response("nope", { status: 500 }));
     const failed = await issueSonioxKey(keyRequest(id), local, NOW);
     expect(failed.status).toBe(502);

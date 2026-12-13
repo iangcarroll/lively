@@ -105,7 +105,7 @@ Each translation pays about one client→origin RTT: audio goes up, tokens come 
 ## 6. Recommendations (proposed; no app code changed)
 
 ### 6.1 Add the Japan region (largest win for East and Southeast Asia)
-**Implemented** in the broker and app. Step 1, the Japan project and `SONIOX_API_KEY_JP`, is still to do; until then the broker offers only the US.
+**Update (2026-12-12).** The broker and apps support measured routing across the US, Japan and EU. See [current project and key configuration](../../Server/key-broker/README.md#regions). The measurements and recommendations below describe the original US-only setup.
 
 1. In the Soniox Console, request **Japan** region access and create a JP project. Approval is manual.
 2. Broker (`Server/key-broker/src/broker.ts`):

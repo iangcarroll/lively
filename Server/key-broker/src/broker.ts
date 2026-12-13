@@ -4,7 +4,7 @@
  *
  *   POST /v1/soniox/key
  *   Lively-Install-ID: <random UUID the app keeps in its Keychain>
- *   Lively-Region: us | jp   (optional; the app's measured best region)
+ *   Lively-Region: us | jp | eu   (optional; the app's measured best region)
  *   Authorization: Bearer <session token>   (optional; see auth.ts)
  *   Lively-Subscription: <signed App Store transaction>   (optional; see appstore.ts)
  *   Lively-Play-Purchase: <Google Play purchase token>    (optional; see play.ts)
@@ -49,6 +49,7 @@ export interface Env {
   /** Master keys per region. A region without a key is never offered. */
   SONIOX_API_KEY_US?: string;
   SONIOX_API_KEY_JP?: string;
+  SONIOX_API_KEY_EU?: string;
   /** The US key's name before regions existed. */
   SONIOX_API_KEY?: string;
   KEY_TTL_SECONDS: string;
@@ -122,21 +123,30 @@ export interface Env {
   GLOBAL_TRANSLATIONS_PER_DAY: string;
 }
 
-export type Region = "us" | "jp";
-
-/** Hostnames per region, from https://soniox.com/docs/data-residency. */
-export const REGIONS: Record<Region, { api: string; websocket: string; ttsWebsocket: string }> = {
+/** Project bindings and matching hosts from https://docs.soniox.com/data-residency. */
+export const REGIONS = {
   us: {
+    binding: "SONIOX_API_KEY_US",
     api: "https://api.soniox.com",
     websocket: "wss://stt-rt.soniox.com/transcribe-websocket",
     ttsWebsocket: "wss://tts-rt.soniox.com/tts-websocket",
   },
   jp: {
+    binding: "SONIOX_API_KEY_JP",
     api: "https://api.jp.soniox.com",
     websocket: "wss://stt-rt.jp.soniox.com/transcribe-websocket",
     ttsWebsocket: "wss://tts-rt.jp.soniox.com/tts-websocket",
   },
-};
+  eu: {
+    binding: "SONIOX_API_KEY_EU",
+    api: "https://api.eu.soniox.com",
+    websocket: "wss://stt-rt.eu.soniox.com/transcribe-websocket",
+    ttsWebsocket: "wss://tts-rt.eu.soniox.com/tts-websocket",
+  },
+} as const;
+
+export type Region = keyof typeof REGIONS;
+export const REGION_IDS = Object.keys(REGIONS) as Region[];
 
 /** Countries closer to Tokyo than to Virginia (§4 of Tools/probe/ASIA_LATENCY.md). */
 const JP_COUNTRIES = new Set(["JP", "KR", "TW", "HK", "MO", "CN", "MN", "SG", "MY", "TH", "VN", "PH", "ID", "KH", "LA", "MM", "BN", "TL", "AU", "NZ", "GU", "MP", "PW", "FM"]);
@@ -146,21 +156,21 @@ export function temporaryKeyURL(region: Region): string {
 }
 
 export function masterKey(env: Env, region: Region): string | undefined {
-  const key = region === "us" ? (env.SONIOX_API_KEY_US ?? env.SONIOX_API_KEY) : env.SONIOX_API_KEY_JP;
+  const key = env[REGIONS[region].binding] ?? (region === "us" ? env.SONIOX_API_KEY : undefined);
   return key?.trim() || undefined;
 }
 
 /**
  * Regions to try, best first: the app's pick if it's one we have a key for,
- * otherwise the default for the caller's country, then the rest.
+ * then the geographic default, then the rest.
  */
 export function regionOrder(request: Request, env: Env): Region[] {
-  const configured = (Object.keys(REGIONS) as Region[]).filter((r) => masterKey(env, r));
+  const configured = REGION_IDS.filter((r) => masterKey(env, r));
   const asked = request.headers.get("Lively-Region")?.trim().toLowerCase() ?? "";
   const country = (request.cf?.country as string | undefined)?.toUpperCase() ?? "";
-  const geo: Region = JP_COUNTRIES.has(country) ? "jp" : "us";
-  const first = configured.find((r) => r === asked) ?? configured.find((r) => r === geo) ?? configured[0];
-  return first ? [first, ...configured.filter((r) => r !== first)] : [];
+  const geo: Region = JP_COUNTRIES.has(country) ? "jp" : request.cf?.continent === "EU" ? "eu" : "us";
+  const priority = (region: Region) => region === asked ? 0 : region === geo ? 1 : 2;
+  return configured.sort((a, b) => priority(a) - priority(b));
 }
 
 export const INSTALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

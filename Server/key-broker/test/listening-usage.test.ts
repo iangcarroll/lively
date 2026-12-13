@@ -170,6 +170,24 @@ it("looks up the actual minting project across failover and uses exact reference
   expect(lookups.at(-1)?.origin).toBe(REGIONS.jp.api);
 });
 
+it("settles EU and Japan streams against one allowance using each project's own logs", async () => {
+  config.PER_INSTALL_MINUTES_PER_DAY = "4";
+  expect((await request("eu")).region).toBe("eu");
+  now += 90_000;
+  expect((await request("jp")).region).toBe("jp");
+  now += 60_000;
+  logs = (url) => url.origin === REGIONS.eu.api ? page([usage(0, 90_000)]) : page([usage(1, 60_000)]);
+  expect(await request("us")).toMatchObject({ region: "us", max_session_seconds: 240 - 90 - 60 });
+  const projects = vi.mocked(fetch).mock.calls.flatMap(([input, init]) => {
+    const url = new URL(String(input));
+    return url.pathname === "/v1/usage-logs" ? [[url.origin, new Headers(init?.headers).get("Authorization")]] : [];
+  });
+  expect(Object.fromEntries(projects)).toEqual({
+    [REGIONS.eu.api]: `Bearer ${config.SONIOX_API_KEY_EU}`,
+    [REGIONS.jp.api]: `Bearer ${config.SONIOX_API_KEY_JP}`,
+  });
+});
+
 it("never credits unavailable, malformed, or incomplete usage and retries later", async () => {
   config.PER_INSTALL_MINUTES_PER_DAY = "1";
   await request();

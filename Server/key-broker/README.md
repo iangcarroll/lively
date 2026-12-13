@@ -21,7 +21,7 @@ Lively-Region: us                      (optional)
 with a Text-to-Speech key for speech-to-speech mode: `usage_type` `tts_rt`, not
 single-use (one connection opens a stream per sentence),
 `max_session_duration_seconds` 120, and `websocket_url`/`regions` pointing at
-`wss://tts-rt[.jp].soniox.com/tts-websocket`. Its keys are counted under a
+`wss://tts-rt[.<region>].soniox.com/tts-websocket`. Its keys are counted under a
 separate `tts:` prefix with independent daily budgets.
 
 For each request the Worker calls Soniox's
@@ -45,21 +45,30 @@ temporary key works only on its own region's WebSocket host
 |---|---|---|---|
 | `us` | `SONIOX_API_KEY_US` (or the older `SONIOX_API_KEY`) | `api.soniox.com` | `stt-rt.soniox.com` |
 | `jp` | `SONIOX_API_KEY_JP` | `api.jp.soniox.com` | `stt-rt.jp.soniox.com` |
+| `eu` | `SONIOX_API_KEY_EU` | `api.eu.soniox.com` | `stt-rt.eu.soniox.com` |
 
 A region without a secret is never offered. To pick the region, the Worker
 tries these in order:
 
 1. `Lively-Region`, if it's a region with a key. Anything else is ignored. The
    app sends the region its `RegionProber` measured as fastest.
-2. Japan for callers in East and Southeast Asia and Oceania
-   (`request.cf.country`), otherwise the US.
-3. If Soniox won't mint in that region, the next one.
+2. A geographic fallback for the first connection or a failed mint. The
+   broker prefers Japan for selected countries in East and Southeast Asia
+   and Oceania (`request.cf.country`), the EU for Europe
+   (`request.cf.continent` is `EU`), and the US elsewhere.
+3. Any remaining configured regions, trying each project at most once.
 
-`regions` lists every region with a key, so the app knows what to probe.
+The listening response lists the configured WebSockets in `regions`. iOS
+and Android probe those hosts directly and send their choice on subsequent
+listening and speech requests. A fallback key always carries the WebSocket
+of the project that issued it. The broker checks that same project's usage
+logs against the listener's shared daily allowance.
 
-To add Japan: in the Soniox Console, request Japan under Security & compliance
-› Region access, wait for approval, create a project in Japan, set a budget on
-it, then `npx wrangler secret put SONIOX_API_KEY_JP` with that project's key.
+Use a separate Soniox project in each enabled region. Give its key
+[permission](https://docs.soniox.com/authentication/api-key-permissions)
+for **Temporary API keys**, **Speech-to-text, real-time**,
+**Text-to-speech, real-time** and **Usage and limits**. Save it as the
+corresponding Worker secret in the table above.
 
 ## Who gets keys
 
@@ -594,7 +603,7 @@ npm run deploy
 ```
 
 To rotate a Soniox key, run `npx wrangler secret put SONIOX_API_KEY_US` (or
-`_JP`). The deployed US key is still named `SONIOX_API_KEY`, which works until
+`_JP` or `_EU`). The deployed US key is still named `SONIOX_API_KEY`, which works until
 `SONIOX_API_KEY_US` is set; delete it after. The keys aren't in the repo or in
 CI, and the deploy workflow leaves them alone.
 
